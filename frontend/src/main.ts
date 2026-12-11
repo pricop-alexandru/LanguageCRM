@@ -1,13 +1,19 @@
+import "./style.css";
+import { API_BASE_URL, type ClientSummary } from "./api";
+
+interface ClientRecord extends ClientSummary {
+  created: boolean;
+}
+
 interface CommandResponse {
   received_prompt: string;
   reply: string;
   conversation_id: string | null;
   needs_clarification: boolean;
-  missing_fields: Array<"product" | "quantity" | "client">;
+  missing_fields: Array<"product" | "quantity" | "client" | "phone" | "email">;
   order_ready: boolean;
+  client_record: ClientRecord | null;
 }
-
-const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 const input = document.getElementById("promptInput") as HTMLInputElement;
 const button = document.getElementById("sendBtn") as HTMLButtonElement;

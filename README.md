@@ -38,7 +38,7 @@ docker compose up --build
 ```
 
 Once running:
-- **Frontend:** http://localhost:5173
+- **Frontend:** http://localhost:5173 (chat page; the clients dashboard is at http://localhost:5173/dashboard.html, US-07)
 - **Backend API:** http://localhost:8000
 - **API Docs (Swagger):** http://localhost:8000/docs
 - **Health Check:** http://localhost:8000/health
@@ -84,6 +84,8 @@ cd frontend
 npm install
 npm run dev
 ```
+
+The frontend is a multi-page Vite app (see `frontend/vite.config.ts`): the chat page at `/` and the clients dashboard at `/dashboard.html`. The dashboard lists clients from `GET /api/clients` with search by name (US-07).
 
 ### Pre-commit Hook
 
