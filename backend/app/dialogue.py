@@ -7,7 +7,8 @@ per-conversation context in the conversation store:
 * a pending request, while the chatbot asks a targeted question for the slots
   that are still missing. Follow-up answers are merged into it until complete.
 
-Conversation state only lives in memory. The only database write is creating a
+Conversation state only lives in memory. Completed stock queries read inventory
+from the database without modifying it, and the only database write is creating a
 client once an "add client" request has a valid name, phone number and email.
 """
 
@@ -15,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.client_service import ClientIdentityConflictError, resolve_or_create_client
 from app.conversation import ConversationState, ConversationStore, PendingRequest
+from app.inventory_service import stock_query_reply
 from app.locales import get_messages
 from app.nlp.contact import extract_email, extract_phone, strip_contact_details
 from app.nlp.fallback import (
@@ -157,16 +159,23 @@ def _remember_client(
     return named is not None
 
 
-def _complete(prompt: str, parsed: ParsedMessage, locale: str) -> CommandResponse:
+def _complete(
+    prompt: str, parsed: ParsedMessage, locale: str, db: Session
+) -> CommandResponse:
     """Respond to a fully specified request.
 
     For orders this is the hand-off point where order placement (US-11) will plug in.
     """
+    reply = (
+        stock_query_reply(db, parsed.entities.product, locale)
+        if parsed.intent == "stock_query" and parsed.entities.product
+        else format_reply(parsed, locale=locale)
+    )
     return _response(
         prompt,
         parsed.intent,
         parsed.entities,
-        format_reply(parsed, locale=locale),
+        reply,
         confidence=parsed.confidence,
         source=parsed.source,
     )
@@ -251,10 +260,10 @@ def _start(
             return _response(
                 prompt, parsed.intent, parsed.entities, reply, parsed.confidence, parsed.source
             )
-        return _complete(prompt, parsed, locale)
+        return _complete(prompt, parsed, locale, db)
 
     if not missing_slots(parsed.intent, parsed.entities):
-        return _complete(prompt, parsed, locale)
+        return _complete(prompt, parsed, locale, db)
 
     state.pending = PendingRequest(
         intent=parsed.intent,  # type: ignore[arg-type]
@@ -398,7 +407,7 @@ def _continue(prompt: str, state: ConversationState, locale: str, db: Session) -
             entities=pending.entities,
             source=pending.source,
         )
-        return _complete(prompt, completed, locale)
+        return _complete(prompt, completed, locale, db)
 
     if len(missing) < len(missing_at_start) or named_client:
         pending.attempts = 0  # the user made progress

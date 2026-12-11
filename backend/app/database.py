@@ -1,7 +1,17 @@
 from collections.abc import Generator
 
-from sqlalchemy import create_engine, Column, Integer, String, ForeignKey, inspect, text
-from sqlalchemy.orm import declarative_base, sessionmaker, Session
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    create_engine,
+    ForeignKey,
+    inspect,
+    Integer,
+    String,
+    UniqueConstraint,
+    text,
+)
+from sqlalchemy.orm import Session, declarative_base, sessionmaker, validates
 
 from app.identity import normalize_name
 
@@ -30,6 +40,28 @@ class Order(Base):
     client_id = Column(Integer, ForeignKey("clients.id"))
     description = Column(String)
     status = Column(String, default="Noua")
+
+
+class Product(Base):
+    __tablename__ = "products"
+    __table_args__ = (
+        CheckConstraint("stock_quantity >= 0", name="check_product_stock_nonnegative"),
+        UniqueConstraint("normalized_name", name="uq_products_normalized_name"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    normalized_name = Column(String, index=True, nullable=False)
+    stock_quantity = Column(Integer, nullable=False, default=0)
+
+    @validates("name")
+    def normalize_product_name(self, _key: str, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Product name must not be blank")
+        self.normalized_name = normalize_name(cleaned)
+        return cleaned
+
 
 def init_db():
     if inspect(engine).has_table("clients"):

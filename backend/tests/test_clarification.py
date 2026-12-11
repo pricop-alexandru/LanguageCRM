@@ -195,7 +195,7 @@ def test_stock_query_product_clarification() -> None:
     assert done["intent"] == "stock_query"
     assert done["needs_clarification"] is False
     assert done["order_ready"] is False
-    assert done["reply"] == "Verific stocul pentru produsul: tastaturi."
+    assert done["reply"] == 'Produsul "tastaturi" nu există în catalog.'
 
 
 def test_complete_message_needs_no_clarification(store: ConversationStore) -> None:
@@ -240,7 +240,7 @@ def test_switching_to_another_incomplete_intent_replaces_pending() -> None:
 
     done = send("tastaturi", cid)
     assert done["intent"] == "stock_query"
-    assert done["reply"] == "Verific stocul pentru produsul: tastaturi."
+    assert done["reply"] == 'Produsul "tastaturi" nu există în catalog.'
 
 
 def test_decider_misclassified_bare_answer_still_fills_slot(monkeypatch: pytest.MonkeyPatch) -> None:
