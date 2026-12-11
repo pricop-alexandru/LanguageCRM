@@ -74,6 +74,16 @@ When a request is understood but incomplete, `app/dialogue.py` asks for exactly 
 //     "entities": { "product": "laptopuri", "quantity": 5, "client": "Ion Popescu" }, ... }
 ```
 
+## Stock Queries (US-09)
+
+Complete `stock_query` requests look up products in the SQLite `products` table.
+Each product stores its display `name` and current `stock_quantity`; names are
+matched case- and diacritic-insensitively. The reply reports the product and its
+available quantity, reports zero-stock products as unavailable, and clearly
+identifies names that are not in the catalog. This lookup is read-only and does
+not change inventory. Product records must already be present in the catalog;
+this story does not add inventory-management endpoints or demo stock.
+
 ## Testing
 
 ```bash

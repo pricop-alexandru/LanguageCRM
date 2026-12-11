@@ -35,7 +35,11 @@ def cmd_test() -> None:
     uv = resolve_tool("uv")
     npm = resolve_tool("npm")
 
-    run_step([uv, "run", "--extra", "dev", "pytest"], BACKEND_DIR, "Running backend tests (pytest)")
+    run_step(
+        [uv, "run", "--extra", "dev", "python", "-m", "pytest"],
+        BACKEND_DIR,
+        "Running backend tests (pytest)",
+    )
     run_step([npm, "run", "build"], FRONTEND_DIR, "Building frontend (tsc && vite build)")
 
 

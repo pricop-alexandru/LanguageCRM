@@ -7,11 +7,13 @@ echo "[pre-commit] Running backend tests..."
 (
   cd "$REPO_ROOT/backend"
   if command -v uv >/dev/null 2>&1; then
-    uv run --extra dev pytest
-  elif [ -x ".venv/Scripts/pytest.exe" ]; then
-    .venv/Scripts/pytest.exe
-  elif [ -x ".venv/bin/pytest" ]; then
-    .venv/bin/pytest
+    uv run --extra dev python -m pytest
+  elif [ -x ".venv/Scripts/python.exe" ]; then
+    .venv/Scripts/python.exe -m pytest
+  elif [ -x ".venv/bin/python" ]; then
+    .venv/bin/python -m pytest
+  elif command -v python >/dev/null 2>&1; then
+    python -m pytest
   elif command -v pytest >/dev/null 2>&1; then
     pytest
   else

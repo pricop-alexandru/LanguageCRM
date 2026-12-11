@@ -7,10 +7,14 @@ per-conversation context in the conversation store:
 * a pending request, while the chatbot asks a targeted question for the slots
   that are still missing. Follow-up answers are merged into it until complete.
 
-This module never touches the database: conversation state only lives in memory.
+Conversation state only lives in memory. Completed stock queries read inventory
+from the database without modifying it.
 """
 
+from sqlalchemy.orm import Session
+
 from app.conversation import ConversationState, ConversationStore, PendingRequest
+from app.inventory_service import stock_query_reply
 from app.locales import get_messages
 from app.nlp.fallback import (
     extract_bare_name,
@@ -111,16 +115,23 @@ def _remember_client(
     return named is not None
 
 
-def _complete(prompt: str, parsed: ParsedMessage, locale: str) -> CommandResponse:
+def _complete(
+    prompt: str, parsed: ParsedMessage, locale: str, db: Session
+) -> CommandResponse:
     """Respond to a fully specified request.
 
     For orders this is the hand-off point where order placement (US-11) will plug in.
     """
+    reply = (
+        stock_query_reply(db, parsed.entities.product, locale)
+        if parsed.intent == "stock_query" and parsed.entities.product
+        else format_reply(parsed, locale=locale)
+    )
     return _response(
         prompt,
         parsed.intent,
         parsed.entities,
-        format_reply(parsed, locale=locale),
+        reply,
         confidence=parsed.confidence,
         source=parsed.source,
     )
@@ -140,7 +151,7 @@ def _ask(prompt: str, pending: PendingRequest, locale: str) -> CommandResponse:
 
 
 def _start(
-    prompt: str, state: ConversationState, parsed: ParsedMessage, locale: str
+    prompt: str, state: ConversationState, parsed: ParsedMessage, locale: str, db: Session
 ) -> CommandResponse:
     """Handle a message that is not continuing a clarification."""
     state.pending = None
@@ -155,10 +166,10 @@ def _start(
             return _response(
                 prompt, parsed.intent, parsed.entities, reply, parsed.confidence, parsed.source
             )
-        return _complete(prompt, parsed, locale)
+        return _complete(prompt, parsed, locale, db)
 
     if not missing_slots(parsed.intent, parsed.entities):
-        return _complete(prompt, parsed, locale)
+        return _complete(prompt, parsed, locale, db)
 
     state.pending = PendingRequest(
         intent=parsed.intent,  # type: ignore[arg-type]
@@ -185,7 +196,9 @@ def _drop_pending(prompt: str, state: ConversationState, reply_key: str, locale:
     )
 
 
-def _continue(prompt: str, state: ConversationState, locale: str) -> CommandResponse:
+def _continue(
+    prompt: str, state: ConversationState, locale: str, db: Session
+) -> CommandResponse:
     """Handle a follow-up message while a clarification is pending."""
     pending = state.pending
     assert pending is not None
@@ -206,7 +219,7 @@ def _continue(prompt: str, state: ConversationState, locale: str) -> CommandResp
         ) == (None, None)
         if is_complete or switched_intent:
             # The user started a new request: it replaces the pending one.
-            return _start(prompt, state, parsed, locale)
+            return _start(prompt, state, parsed, locale, db)
         if parsed.intent == pending.intent:
             # Same intent restated with partial details: newer values win.
             pending.entities = _merge(pending.entities, parsed.entities)
@@ -236,7 +249,7 @@ def _continue(prompt: str, state: ConversationState, locale: str) -> CommandResp
             entities=pending.entities,
             source=pending.source,
         )
-        return _complete(prompt, completed, locale)
+        return _complete(prompt, completed, locale, db)
 
     if len(missing) < len(missing_at_start) or named_client:
         pending.attempts = 0  # the user made progress
@@ -249,16 +262,20 @@ def _continue(prompt: str, state: ConversationState, locale: str) -> CommandResp
 
 
 def handle_turn(
-    prompt: str, locale: str, conversation_id: str | None, store: ConversationStore
+    prompt: str,
+    locale: str,
+    conversation_id: str | None,
+    store: ConversationStore,
+    db: Session,
 ) -> CommandResponse:
     """Process one chat message using and updating the conversation's stored context."""
     state = store.get(conversation_id) or ConversationState()
     conversation_id = conversation_id or store.new_id()
 
     if state.pending is not None:
-        response = _continue(prompt, state, locale)
+        response = _continue(prompt, state, locale, db)
     else:
-        response = _start(prompt, state, parse_message(prompt), locale)
+        response = _start(prompt, state, parse_message(prompt), locale, db)
 
     store.save(conversation_id, state)
     response.conversation_id = conversation_id

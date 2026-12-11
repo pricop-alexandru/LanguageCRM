@@ -62,5 +62,6 @@ def resolve_client(
 def process_command(
     data: NaturalLanguagePrompt,
     store: ConversationStore = Depends(get_conversation_store),
+    db: Session = Depends(get_db),
 ) -> CommandResponse:
-    return handle_turn(data.prompt, data.locale, data.conversation_id, store)
+    return handle_turn(data.prompt, data.locale, data.conversation_id, store, db)
