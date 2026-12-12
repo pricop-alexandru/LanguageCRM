@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard - LanguageCRM</title>
+  </head>
+  <body>
+    <div class="container dashboard-container">
+      <div class="nav-row">
+        <h1 class="title">Dashboard</h1>
+        <a class="nav-link" href="/index.html">Chat</a>
+      </div>
+      <section class="clients-section">
+        <div class="section-header">
+          <h2 class="section-title">Clients</h2>
+          <input
+            id="clientSearch"
+            type="search"
+            placeholder="Search by name..."
+            aria-label="Search clients by name"
+          />
+        </div>
+        <p id="clientsStatus" class="status-message" role="status"></p>
+        <div class="table-wrapper">
+          <table class="clients-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Phone</th>
+                <th>Email</th>
+              </tr>
+            </thead>
+            <tbody id="clientsTableBody"></tbody>
+          </table>
+        </div>
+        <p id="clientsEmpty" class="status-message" hidden>
+          No clients yet. Clients appear here automatically after they are added through the chat.
+        </p>
+        <p id="clientsNoResults" class="status-message" hidden>No clients match your search.</p>
+      </section>
+    </div>
+    <script type="module" src="/src/dashboard.ts"></script>
+  </body>
+</html>
