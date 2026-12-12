@@ -66,6 +66,38 @@ class ClientResolutionResponse(ClientRecord):
     created: bool
 
 
+class ProductCreate(BaseModel):
+    """A new product with its initial stock (US-08)."""
+
+    name: str = Field(min_length=1, max_length=200)
+    price: float = Field(ge=0, le=1_000_000, description="Unit price in RON")
+    stock_quantity: int = Field(ge=0, description="Initial quantity in stock")
+
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if not cleaned:
+            raise ValueError("Name must not be blank")
+        return cleaned
+
+    @field_validator("price")
+    @classmethod
+    def round_price(cls, value: float) -> float:
+        return round(value, 2)
+
+
+class ProductRecord(BaseModel):
+    """A stored product as returned by the API."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    price: float
+    stock_quantity: int
+
+
 class ExtractedEntities(BaseModel):
     product: str | None = Field(default=None, description="Detected product name")
     quantity: int | None = Field(default=None, description="Detected product quantity")

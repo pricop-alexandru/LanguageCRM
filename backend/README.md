@@ -81,8 +81,27 @@ Each product stores its display `name` and current `stock_quantity`; names are
 matched case- and diacritic-insensitively. The reply reports the product and its
 available quantity, reports zero-stock products as unavailable, and clearly
 identifies names that are not in the catalog. This lookup is read-only and does
-not change inventory. Product records must already be present in the catalog;
-this story does not add inventory-management endpoints or demo stock.
+not change inventory. Products come from the demo catalog or `POST /api/products`
+(US-08, below).
+
+## Products & Initial Stock (US-08)
+
+Each product has a unique `name` (case-, whitespace- and diacritic-insensitive), a
+unit `price` in RON and a `stock_quantity`. Negative prices or stock are rejected.
+
+- `POST /api/products` with `{"name": "Cablu HDMI 2m", "price": 39, "stock_quantity": 80}`
+  returns `201` and the stored product, `409` if a product with the same name exists,
+  or `422` for invalid data.
+- `GET /api/products` lists all products with current stock, ordered by name (the
+  stock list UI is US-10).
+- **Demo catalog:** `app/data/demo_products.json` holds 50 office/IT products whose
+  names deliberately overlap (three ThinkPads, two M185 mice, three HDMI cables, three
+  iPhone 15 models, HP 59A vs 59X toner, …) so the chatbot's disambiguation can be shown.
+  A few items are out of stock or low on stock. The catalog is loaded automatically when
+  the `products` table is empty at startup, and can be (re)applied with
+  `uv run python -m app.seed`. Seeding only inserts missing products; existing products
+  and their stock are never changed.
+- Databases created before US-08 get the `price` column (default `0`) on startup.
 
 ## Client Creation from Chat (US-05)
 

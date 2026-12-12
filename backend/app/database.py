@@ -4,6 +4,7 @@ from sqlalchemy import (
     CheckConstraint,
     Column,
     create_engine,
+    Float,
     ForeignKey,
     inspect,
     Integer,
@@ -46,6 +47,7 @@ class Product(Base):
     __tablename__ = "products"
     __table_args__ = (
         CheckConstraint("stock_quantity >= 0", name="check_product_stock_nonnegative"),
+        CheckConstraint("price >= 0", name="check_product_price_nonnegative"),
         UniqueConstraint("normalized_name", name="uq_products_normalized_name"),
     )
 
@@ -53,6 +55,8 @@ class Product(Base):
     name = Column(String, nullable=False)
     normalized_name = Column(String, index=True, nullable=False)
     stock_quantity = Column(Integer, nullable=False, default=0)
+    # Unit price in RON.
+    price = Column(Float, nullable=False, default=0)
 
     @validates("name")
     def normalize_product_name(self, _key: str, value: str) -> str:
@@ -72,6 +76,15 @@ def init_db():
             if "normalized_name" not in columns:
                 connection.execute(
                     text("ALTER TABLE clients ADD COLUMN normalized_name VARCHAR")
+                )
+
+    if inspect(engine).has_table("products"):
+        columns = {column["name"] for column in inspect(engine).get_columns("products")}
+        if "price" not in columns:
+            # Products created before US-08 had no price; they default to 0.
+            with engine.begin() as connection:
+                connection.execute(
+                    text("ALTER TABLE products ADD COLUMN price FLOAT NOT NULL DEFAULT 0")
                 )
 
     Base.metadata.create_all(bind=engine)
