@@ -1,7 +1,8 @@
-import "./style.css";
-import { API_BASE_URL, type ClientSummary } from "./api";
-
-interface ClientRecord extends ClientSummary {
+interface ClientRecord {
+  id: number;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
   created: boolean;
 }
 
@@ -14,6 +15,8 @@ interface CommandResponse {
   order_ready: boolean;
   client_record: ClientRecord | null;
 }
+
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 const input = document.getElementById("promptInput") as HTMLInputElement;
 const button = document.getElementById("sendBtn") as HTMLButtonElement;
