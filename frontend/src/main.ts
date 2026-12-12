@@ -1,4 +1,3 @@
-import "./style.css";
 import { API_BASE_URL, type ClientSummary } from "./api";
 
 interface ClientRecord extends ClientSummary {
