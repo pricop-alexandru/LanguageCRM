@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 import threading
 import time
-from typing import Literal
+from typing import Any, Literal
 import uuid
 
 from app.schemas import ExtractedEntities, ParserSource
@@ -38,11 +38,12 @@ class ConversationState:
 
     client: str | None = None
     pending: PendingRequest | None = None
+    messages: list[dict[str, Any]] = field(default_factory=list)
     updated_at: float = 0.0
 
     @property
     def is_empty(self) -> bool:
-        return self.client is None and self.pending is None
+        return self.client is None and self.pending is None and not self.messages
 
 
 class ConversationStore:
@@ -111,7 +112,7 @@ def _copy(state: ConversationState | None) -> ConversationState | None:
     pending = state.pending
     if pending is not None:
         pending = replace(pending, entities=pending.entities.model_copy())
-    return replace(state, pending=pending)
+    return replace(state, pending=pending, messages=[dict(m) for m in state.messages])
 
 
 conversation_store = ConversationStore()

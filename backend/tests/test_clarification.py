@@ -75,7 +75,7 @@ def test_missing_quantity_is_requested_and_context_is_kept(store: ConversationSt
     assert second["missing_fields"] == []
     assert second["order_ready"] is True
     assert second["entities"] == {"product": "laptopuri", "quantity": 5, "client": "Ion Popescu", "phone": None, "email": None}
-    assert second["reply"] == "Am înțeles intenția de comandă: 5x laptopuri pentru Ion Popescu."
+    assert second["reply"] == 'Produsul "laptopuri" nu există în catalog, așa că nu am putut plasa comanda.'
     state = store.get(cid)
     assert state is not None and state.pending is None
     assert state.client == "Ion Popescu"
@@ -182,7 +182,7 @@ def test_english_flow_uses_english_replies() -> None:
 
     done = send("three", first["conversation_id"], locale="en")
     assert done["entities"] == {"product": "keyboards", "quantity": 3, "client": "John Doe", "phone": None, "email": None}
-    assert done["reply"] == "Order intent detected: 3x keyboards for John Doe."
+    assert done["reply"] == 'Product "keyboards" does not exist in the catalog, so the order could not be placed.'
 
 
 def test_stock_query_product_clarification() -> None:

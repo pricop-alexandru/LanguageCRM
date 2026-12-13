@@ -53,6 +53,10 @@ RO_PACK = LanguagePack(
         r"^(salut(?:are)?|buna(?:\s+ziua|\s+dimineata|\s+seara)?|hello|hey|servus|neata)\b[!.?\s]*$",
         re.IGNORECASE,
     ),
+    list_products_keywords=re.compile(
+        r"\b(ce\s+produse|care\s+(?:sunt\s+)?produsele|catalog(?:ul)?|lista\s+(?:de\s+)?produse|nu\s+(?:stiu|cunosc)\s+(?:ce\s+)?produse(?:le)?|ce\s+vindeti|ce\s+aveti\s+de\s+vanzare)\b",
+        re.IGNORECASE,
+    ),
     stock_keywords=re.compile(
         r"\b(stoc(?:ul|uri)?|disponibil(?:e|itate)?|cate|cati|aveti|mai\s+aveti|exista\s+in\s+stoc|in\s+stoc)\b",
         re.IGNORECASE,

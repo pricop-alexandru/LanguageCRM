@@ -263,14 +263,20 @@ def test_reply_localization_ro_en_and_fallback() -> None:
         json={"prompt": "Creeaza o comanda de 2 laptopuri pentru Ion Popescu", "locale": "ro"},
     )
     assert res_ro.status_code == 200
-    assert "Am înțeles intenția de comandă: 2x laptopuri pentru Ion Popescu." == res_ro.json()["reply"]
+    assert (
+        'Produsul "laptopuri" nu există în catalog, așa că nu am putut plasa comanda.'
+        == res_ro.json()["reply"]
+    )
 
     res_en = client.post(
         "/api/command",
         json={"prompt": "Order 2 laptops for John Doe", "locale": "en"},
     )
     assert res_en.status_code == 200
-    assert "Order intent detected: 2x laptops for John Doe." == res_en.json()["reply"]
+    assert (
+        'Product "laptops" does not exist in the catalog, so the order could not be placed.'
+        == res_en.json()["reply"]
+    )
 
     # Unknown or traversal-like locale falls back safely to default Romanian catalog
     for bad_locale in ("fr", "../../etc", ""):

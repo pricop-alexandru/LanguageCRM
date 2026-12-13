@@ -8,6 +8,9 @@
   "stock_query_not_found": "Produsul \"{product}\" nu există în catalog.",
   "stock_query_available": "{product}: {quantity} bucăți disponibile în stoc.",
   "stock_query_unavailable": "{product}: indisponibil momentan (0 bucăți în stoc).",
+  "catalog_list": "Produsele disponibile în catalog sunt: {items}.",
+  "catalog_item": "{product} ({quantity} buc., {price} RON)",
+  "catalog_empty": "Momentan nu există produse în catalog.",
   "unknown": "Nu am putut determina intenția exactă. Te rog să specifici clar produsul și cantitatea dorită sau întrebarea despre stoc.",
   "clarify_order_product": "Am înțeles că vrei să comanzi {quantity} bucăți. Ce produs dorești?",
   "clarify_order_quantity": "Câte bucăți de {product} dorești să comanzi?",
@@ -30,5 +33,8 @@
   "invalid_email": "Adresa de email „{value}” nu pare validă. Te rog să o trimiți din nou, de exemplu: nume@exemplu.ro.",
   "client_created": "Am creat clientul {client} (telefon {phone}, email {email}).",
   "client_already_exists": "Clientul {client} există deja (telefon {phone}, email {email}). Nu am creat un duplicat.",
-  "client_conflict": "Telefonul sau emailul aparțin deja altui client înregistrat, așa că nu am creat clientul {client}. Te rog să verifici datele și să încerci din nou."
+  "client_conflict": "Telefonul sau emailul aparțin deja altui client înregistrat, așa că nu am creat clientul {client}. Te rog să verifici datele și să încerci din nou.",
+  "order_confirmed": "Comanda #{order_id} a fost plasată cu succes pentru {client}: {quantity}x {product}. Total: {total} RON. Status: {status}.",
+  "order_product_not_found": "Produsul \"{product}\" nu există în catalog, așa că nu am putut plasa comanda.",
+  "order_insufficient_stock": "Stoc insuficient pentru {product}: ai solicitat {requested} bucăți, dar sunt disponibile doar {available} bucăți. Comanda nu a fost plasată."
 }

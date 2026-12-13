@@ -193,6 +193,10 @@ def fallback_parse_message(prompt: str) -> ParsedMessage:
         if pack.greeting_pattern.match(norm):
             return ParsedMessage(intent="greeting", confidence=0.95)
 
+    for pack in ALL_PACKS:
+        if pack.list_products_keywords.search(norm):
+            return ParsedMessage(intent="list_products", confidence=0.95)
+
     if is_add_client_request(prompt):
         return ParsedMessage(
             intent="add_client", confidence=0.9, entities=extract_add_client_entities(prompt)

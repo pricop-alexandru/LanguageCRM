@@ -14,9 +14,10 @@ client once an "add client" request has a valid name, phone number and email.
 
 from sqlalchemy.orm import Session
 
+from app.agent import run_agent_turn
 from app.client_service import ClientIdentityConflictError, resolve_or_create_client
 from app.conversation import ConversationState, ConversationStore, PendingRequest
-from app.inventory_service import stock_query_reply
+from app.inventory_service import list_product_names, list_products_reply, stock_query_reply
 from app.locales import get_messages
 from app.nlp.contact import extract_email, extract_phone, strip_contact_details
 from app.nlp.fallback import (
@@ -27,12 +28,18 @@ from app.nlp.fallback import (
     is_cancel_request,
 )
 from app.nlp.parser import format_reply, parse_message
+from app.order_service import (
+    InsufficientStockError,
+    ProductNotFoundError,
+    place_order,
+)
 from app.schemas import (
     ClientRecord,
     ClientResolutionResponse,
     CommandResponse,
     ExtractedEntities,
     IntentType,
+    OrderRecord,
     ParsedMessage,
     SlotName,
 )
@@ -116,6 +123,7 @@ def _response(
     source: str = "fallback",
     missing: list[SlotName] | None = None,
     client_record: ClientResolutionResponse | None = None,
+    order_record: OrderRecord | None = None,
 ) -> CommandResponse:
     missing = missing or []
     return CommandResponse(
@@ -129,6 +137,7 @@ def _response(
         missing_fields=missing,
         order_ready=intent == "order" and not missing,
         client_record=client_record,
+        order_record=order_record,
     )
 
 
@@ -159,18 +168,112 @@ def _remember_client(
     return named is not None
 
 
+def _place_order(
+    prompt: str, parsed: ParsedMessage, locale: str, db: Session
+) -> CommandResponse:
+    """Validate stock, create/reuse client, persist the order, and return confirmation."""
+    replies = get_messages(locale)
+    entities = parsed.entities
+    assert entities.product is not None
+    assert entities.quantity is not None
+    assert entities.client is not None
+
+    phone = entities.phone or extract_phone(prompt)[0]
+    email = entities.email or extract_email(prompt)[0]
+
+    try:
+        result = place_order(
+            db,
+            product_name=entities.product,
+            quantity=entities.quantity,
+            client_name=entities.client,
+            phone=phone,
+            email=email,
+        )
+    except ProductNotFoundError as exc:
+        return _response(
+            prompt,
+            parsed.intent,
+            entities,
+            replies["order_product_not_found"].format(product=exc.product_name),
+            confidence=parsed.confidence,
+            source=parsed.source,
+        )
+    except InsufficientStockError as exc:
+        return _response(
+            prompt,
+            parsed.intent,
+            entities,
+            replies["order_insufficient_stock"].format(
+                product=exc.product_name,
+                requested=exc.requested,
+                available=exc.available,
+            ),
+            confidence=parsed.confidence,
+            source=parsed.source,
+        )
+    except ClientIdentityConflictError:
+        return _response(
+            prompt,
+            parsed.intent,
+            entities,
+            replies["client_conflict"].format(client=entities.client),
+            confidence=parsed.confidence,
+            source=parsed.source,
+        )
+
+    order = result.order
+    stored_client = result.client
+    order_record = OrderRecord(
+        id=order.id,
+        client_id=order.client_id,
+        client_name=stored_client.name,
+        product_id=order.product_id,
+        product_name=order.product_name,
+        quantity=order.quantity,
+        unit_price=order.unit_price,
+        total_price=order.total_price,
+        status=order.status,
+        created_at=order.created_at,
+    )
+    client_record = ClientResolutionResponse(
+        **ClientRecord.model_validate(stored_client).model_dump(),
+        created=result.client_created,
+    )
+    reply = replies["order_confirmed"].format(
+        order_id=order.id,
+        client=stored_client.name,
+        quantity=order.quantity,
+        product=order.product_name,
+        total=f"{order.total_price:.2f}",
+        status=order.status,
+    )
+    return _response(
+        prompt,
+        parsed.intent,
+        entities,
+        reply,
+        confidence=parsed.confidence,
+        source=parsed.source,
+        client_record=client_record,
+        order_record=order_record,
+    )
+
+
 def _complete(
     prompt: str, parsed: ParsedMessage, locale: str, db: Session
 ) -> CommandResponse:
-    """Respond to a fully specified request.
+    """Respond to a fully specified request, placing orders or querying inventory."""
+    if parsed.intent == "order":
+        return _place_order(prompt, parsed, locale, db)
 
-    For orders this is the hand-off point where order placement (US-11) will plug in.
-    """
-    reply = (
-        stock_query_reply(db, parsed.entities.product, locale)
-        if parsed.intent == "stock_query" and parsed.entities.product
-        else format_reply(parsed, locale=locale)
-    )
+    if parsed.intent == "list_products":
+        reply = list_products_reply(db, locale)
+    elif parsed.intent == "stock_query" and parsed.entities.product:
+        reply = stock_query_reply(db, parsed.entities.product, locale)
+    else:
+        reply = format_reply(parsed, locale=locale)
+
     return _response(
         prompt,
         parsed.intent,
@@ -345,7 +448,21 @@ def _continue_add_client(
     return _ask(prompt, pending, locale)
 
 
-def _continue(prompt: str, state: ConversationState, locale: str, db: Session) -> CommandResponse:
+def _parse(prompt: str, catalog_products: list[str]) -> ParsedMessage:
+    """Invoke parse_message with catalog context while staying compatible with 1-arg stubs."""
+    try:
+        return parse_message(prompt, catalog_products=catalog_products)
+    except TypeError:
+        return parse_message(prompt)
+
+
+def _continue(
+    prompt: str,
+    state: ConversationState,
+    locale: str,
+    db: Session,
+    catalog_products: list[str],
+) -> CommandResponse:
     """Handle a follow-up message while a clarification is pending."""
     pending = state.pending
     assert pending is not None
@@ -354,13 +471,25 @@ def _continue(prompt: str, state: ConversationState, locale: str, db: Session) -
         return _drop_pending(prompt, state, "clarification_cancelled", locale)
 
     missing_at_start = missing_slots(pending.intent, pending.entities)
-    parsed = parse_message(prompt)
+    parsed = _parse(prompt, catalog_products)
 
     if pending.intent == "add_client":
         if parsed.intent in ("order", "stock_query"):
             # The user moved on to another request: it replaces the pending client.
             return _start(prompt, state, parsed, locale, db)
         return _continue_add_client(prompt, state, parsed, locale, db)
+
+    if parsed.intent == "list_products":
+        # Answer with the product catalog while preserving the pending clarification.
+        return _response(
+            prompt,
+            "list_products",
+            pending.entities,
+            list_products_reply(db, locale),
+            confidence=parsed.confidence,
+            source=parsed.source,
+            missing=missing_at_start,
+        )
 
     if parsed.intent == "add_client":
         # An explicit "add client" request always replaces a pending order/stock query.
@@ -430,10 +559,24 @@ def handle_turn(
     state = store.get(conversation_id) or ConversationState()
     conversation_id = conversation_id or store.new_id()
 
+    agent_response = run_agent_turn(prompt, state, db)
+    if agent_response is not None:
+        store.save(conversation_id, state)
+        agent_response.conversation_id = conversation_id
+        return agent_response
+
+    catalog_products = list_product_names(db)
+
     if state.pending is not None:
-        response = _continue(prompt, state, locale, db)
+        response = _continue(prompt, state, locale, db, catalog_products)
     else:
-        response = _start(prompt, state, parse_message(prompt), locale, db)
+        response = _start(
+            prompt,
+            state,
+            _parse(prompt, catalog_products),
+            locale,
+            db,
+        )
 
     store.save(conversation_id, state)
     response.conversation_id = conversation_id

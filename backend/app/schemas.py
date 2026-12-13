@@ -1,10 +1,11 @@
+from datetime import datetime
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.identity import normalize_email, normalize_phone
 
-IntentType = Literal["order", "stock_query", "add_client", "greeting", "unknown"]
+IntentType = Literal["order", "stock_query", "list_products", "add_client", "greeting", "unknown"]
 ParserSource = Literal["openrouter", "fallback"]
 SlotName = Literal["product", "quantity", "client", "phone", "email"]
 
@@ -83,6 +84,23 @@ class ParsedMessage(BaseModel):
     source: ParserSource = Field(default="fallback")
 
 
+class OrderRecord(BaseModel):
+    """A stored order as returned by the API."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    client_id: int
+    client_name: str | None = None
+    product_id: int | None
+    product_name: str
+    quantity: int
+    unit_price: float
+    total_price: float
+    status: str
+    created_at: datetime | None = None
+
+
 class CommandResponse(BaseModel):
     received_prompt: str
     intent: IntentType
@@ -104,4 +122,7 @@ class CommandResponse(BaseModel):
     )
     client_record: ClientResolutionResponse | None = Field(
         default=None, description="The stored client, set when an add-client request completes"
+    )
+    order_record: OrderRecord | None = Field(
+        default=None, description="The stored order, set when an order is placed"
     )

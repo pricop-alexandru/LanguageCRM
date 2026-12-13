@@ -14,11 +14,21 @@ uv run uvicorn app.main:app --reload --port 8000 --env-file ../.env
 
 Incoming English and Romanian messages (with or without diacritics) are parsed in `app/nlp/`:
 
-- **Primary (OpenRouter Decisions API):** When `OPENROUTER_API_KEY` is configured, `app/nlp/parser.py` queries `https://openrouter.ai/api/alpha/decisions` using `perplexity/pplx-decider-flash-v1.3:free` (`choice` for intent classification and `noul` for ambiguity detection) with a `3.0s` timeout. Phone numbers and email addresses are replaced with `[phone]` / `[email]` before the message is sent, and explicit "add client" requests are never sent at all.
+- **Primary (Conversational Tool-Calling Agent):** When `OPENROUTER_API_KEY` is configured, `app/agent.py` runs a multi-turn conversational loop using `OPENROUTER_CHAT_MODEL` (default `nvidia/nemotron-3.5-super-vl:free`, reasoning disabled) with deterministic SQLite tools (`list_products`, `check_stock`, `place_order`, `create_client`), replying naturally in whichever language the user writes (Romanian or English). If OpenRouter is unavailable, `app/dialogue.py` falls back seamlessly to the deterministic dialogue engine and `perplexity/pplx-decider-flash-v1.3:free`.
 - **Fallback (Deterministic Multi-Language Parser):** If `OPENROUTER_API_KEY` is unset or an API error/timeout occurs, `app/nlp/fallback.py` classifies the intent and extracts entities locally using `app/nlp/normalizer.py` and the language packs under `app/nlp/lang/` (`ro.py`, `en.py`).
 - **Localization (`app/locales/`):** User-facing reply templates are stored in JSON catalogs (`ro.json`, `en.json`). Pass `"locale": "en"` or `"locale": "ro"` in `POST /api/command` (defaults to `"ro"`).
 - **Supported Intents:** `order`, `stock_query`, `add_client`, `greeting`, `unknown`.
 - **Extracted Entities:** `product` (`str | null`), `quantity` (`int | null`), `client` (`str | null`), `phone` (`str | null`, canonical `+40…`), `email` (`str | null`, lowercase).
+
+## Order Placement via Chat (US-11)
+
+When an `order` request has all required slots (`product`, `quantity`, `client`)—either in one message or after multi-turn clarification—`app/order_service.py` executes the full flow atomically:
+
+1. Looks up the product by normalized name and verifies available stock (`stock_quantity >= quantity`).
+2. Atomically decrements `Product.stock_quantity`.
+3. Reuses an existing `Client` (by phone, email, or normalized name) or creates a new one if missing.
+4. Saves the `Order` with status `"Nouă"`, unit price, and computed `total_price`.
+5. Returns a localized confirmation containing the order number (`#id`) and total in `RON`, along with `order_record` and `client_record`.
 
 ## Client Resolution (US-06)
 

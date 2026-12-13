@@ -10,6 +10,7 @@ class LanguagePack:
     numerals: dict[str, int]
     ambiguous_product_words: frozenset[str]
     greeting_pattern: re.Pattern[str]
+    list_products_keywords: re.Pattern[str]
     stock_keywords: re.Pattern[str]
     order_keywords: re.Pattern[str]
     conflict_question_token: str
