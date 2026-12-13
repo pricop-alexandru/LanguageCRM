@@ -11,12 +11,20 @@
     <div class="container">
       <div class="nav-row">
         <h1 class="title">LanguageCRM - Natural Language Interface</h1>
-        <a class="nav-link" href="/dashboard.html">Dashboard</a>
+        <div class="nav-actions">
+          <button id="newChatBtn" class="nav-btn" type="button">New Chat</button>
+          <a class="nav-link" href="/dashboard.html">Dashboard</a>
+        </div>
       </div>
-      <div id="chatLog"></div>
+      <div id="chatLog" aria-live="polite"></div>
       <div class="input-row">
-        <input id="promptInput" type="text" placeholder="Ex: Add client John..." />
-        <button id="sendBtn" disabled>Send</button>
+        <textarea
+          id="promptInput"
+          rows="1"
+          placeholder="Ask about products, check stock, or place an order..."
+          aria-label="Message prompt"
+        ></textarea>
+        <button id="sendBtn" type="button" disabled>Send</button>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
