@@ -8,14 +8,22 @@ from app.client_service import (
     MissingClientDetailsError,
     resolve_or_create_client,
 )
-from app.database import Client, get_db, init_db
+from app.database import Client, Product, SessionLocal, get_db, init_db
 from app.dialogue import handle_turn
+from app.inventory_service import (
+    DuplicateProductError,
+    create_product,
+    list_products,
+    seed_products,
+)
 from app.schemas import (
     ClientRecord,
     ClientResolutionRequest,
     ClientResolutionResponse,
     CommandResponse,
     NaturalLanguagePrompt,
+    ProductCreate,
+    ProductRecord,
 )
 
 app = FastAPI(title="LanguageCRM API")
@@ -32,6 +40,10 @@ app.add_middleware(
 @app.on_event("startup")
 def on_startup() -> None:
     init_db()
+    with SessionLocal() as db:
+        # A fresh database gets the demo catalog so the chatbot has stock to work with.
+        if db.query(Product).first() is None:
+            seed_products(db)
 
 
 @app.get("/health")
@@ -66,6 +78,22 @@ def list_clients(db: Session = Depends(get_db)) -> list[ClientRecord]:
     """List stored clients, newest first (used by the dashboard, US-07)."""
     clients = db.query(Client).order_by(Client.id.desc()).all()
     return [ClientRecord.model_validate(client) for client in clients]
+
+
+@app.post("/api/products", response_model=ProductRecord, status_code=201)
+def add_product(data: ProductCreate, db: Session = Depends(get_db)) -> ProductRecord:
+    """Add a new product with its initial stock (US-08)."""
+    try:
+        product = create_product(db, data.name, data.price, data.stock_quantity)
+    except DuplicateProductError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return ProductRecord.model_validate(product)
+
+
+@app.get("/api/products", response_model=list[ProductRecord])
+def get_products(db: Session = Depends(get_db)) -> list[ProductRecord]:
+    """List products with their current stock, ordered by name."""
+    return [ProductRecord.model_validate(product) for product in list_products(db)]
 
 
 @app.post("/api/command", response_model=CommandResponse)
