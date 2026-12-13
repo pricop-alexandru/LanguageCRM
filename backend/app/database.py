@@ -99,6 +99,7 @@ def init_db():
     if inspector.has_table("products"):
         columns = {column["name"] for column in inspector.get_columns("products")}
         if "price" not in columns:
+            # Products created before US-08 had no price; they default to 0.
             with engine.begin() as connection:
                 connection.execute(
                     text("ALTER TABLE products ADD COLUMN price FLOAT NOT NULL DEFAULT 0")
@@ -127,7 +128,6 @@ def init_db():
                 )
             if "created_at" not in columns:
                 connection.execute(text("ALTER TABLE orders ADD COLUMN created_at DATETIME"))
-
     Base.metadata.create_all(bind=engine)
     with engine.begin() as connection:
         rows = connection.execute(
