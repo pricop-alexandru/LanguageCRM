@@ -26,7 +26,7 @@ Estimările folosesc scala Fibonacci: **1, 2, 3, 5, 8, 13** story points.
 
 - **US-01 = 5 story points** și **US-02 = 8 story points**, stabilite prin Planning Poker.
 - Celelalte povești sunt estimate relativ la acestea, în funcție de complexitate, incertitudine și dependențe.
-- **Total backlog: 91 story points.**
+- **Total backlog: 94 story points** (fără US-19, US-20 și US-21, care urmează să fie estimate prin Planning Poker).
 
 Prioritățile sunt exprimate prin etichetele `p/high`, `p/medium` și `p/low`:
 
@@ -60,7 +60,12 @@ Prioritățile sunt exprimate prin etichetele `p/high`, `p/medium` și `p/low`:
 | US-16 | PBI-16 | Decizia de utilizare a tool-urilor de personalizare | Automatizarea Comenzilor | Mică | 8 |
 | US-17 | PBI-17 | Alertă vizuală pentru stoc critic | Alerte & Administrare Excepții | Medie | 3 |
 | US-18 | PBI-18 | Localizare/internaționalizare | Chatbot & Limbaj Natural | Medie | 3 |
-| | | **Total** | | | **94** |
+| US-19 | PBI-19 | Autentificare și control al accesului pe roluri (RBAC) | Chatbot & Limbaj Natural | Medie | — |
+| US-20 | PBI-20 | Guardrails pentru agentul LLM: date personale, prompt injection și răspunsuri ancorate în date | Chatbot & Limbaj Natural | Mare | — |
+| US-21 | PBI-21 | Filtru de siguranță pentru mesajele dăunătoare | Chatbot & Limbaj Natural | Medie | — |
+| | | **Total (povești estimate)** | | | **94** |
+
+„—” = de estimat prin Planning Poker.
 
 ---
 
@@ -150,6 +155,89 @@ Prioritățile sunt exprimate prin etichetele `p/high`, `p/medium` și `p/low`:
 - [ ] Mesajul trimis este procesat în ambele limbi.
 
 **Referințe:** CF-10
+
+#### US-19 — Autentificare și control al accesului pe roluri (RBAC)
+
+**Modul:** Chatbot & Limbaj Natural  
+**Prioritate:** Medie (`p/medium`)  
+**Estimare:** de estimat (Planning Poker)
+
+**User story:** Ca administrator al sistemului, pot separa accesul utilizatorilor pe roluri (Client, Operator Vânzări, Manager), astfel încât fiecare actor să aibă acces doar la acțiunile și datele corespunzătoare rolului său.
+
+**Roluri:**
+
+- **Client (`customer`):** poate interacționa cu chatbotul pentru catalog, stoc, plasarea comenzilor proprii și istoricul propriu.
+- **Operator (`operator`):** poate gestiona clienți și plasa comenzi în numele clienților.
+- **Manager (`manager`):** acces complet la dashboard (clienți, comenzi, stocuri, alerte) și administrarea produselor.
+
+**Criterii de acceptare:**
+
+- [ ] Există autentificare cu roluri (ex. JWT + parole hash-uite sau sesiuni), fără secrete hardcodate.
+- [ ] Endpoint-urile protejate returnează `401 Unauthorized` fără autentificare și `403 Forbidden` pentru roluri fără permisiuni.
+- [ ] Dashboard-ul și administrarea stocurilor (`/api/products`, `/api/clients`) sunt restricționate rolului `manager` (și `operator`, unde este cazul).
+- [ ] Tool-urile chatbotului respectă rolul utilizatorului autentificat (un client nu poate crea sau modifica alți clienți).
+- [ ] Există teste `pytest` pentru accesul permis și refuzat (`401`/`403`) pentru fiecare rol.
+
+**Referințe:** CNF-03
+
+#### US-20 — Guardrails pentru agentul LLM: date personale, prompt injection și răspunsuri ancorate în date
+
+**Modul:** Chatbot & Limbaj Natural  
+**Prioritate:** Mare (`p/high`)  
+**Estimare:** de estimat (Planning Poker)
+
+**User story:** Ca operator al platformei, vreau ca agentul conversațional bazat pe LLM să nu expună date personale, să nu poată fi manipulat prin instrucțiuni injectate și să răspundă doar cu date reale din baza de date, astfel încât clienții și compania să fie protejați.
+
+**Criterii de acceptare:**
+
+*Protecția datelor personale*
+
+- [ ] Telefonul și emailul sunt înlocuite cu marcaje (`[phone_1]`, `[email_1]`) în mesajul curent și în istoricul trimis de agent către OpenRouter.
+- [ ] Valorile reale sunt restaurate local doar la execuția tool-urilor (`place_order`, `create_client`), astfel încât clientul salvat are datele corecte.
+- [ ] Rezultatele tool-urilor trimise înapoi modelului nu conțin telefon sau email în clar.
+
+*Izolarea datelor între clienți*
+
+- [ ] Pentru rolul `customer`, răspunsurile nu dezvăluie telefonul sau emailul unui client existent; acestea sunt omise sau mascate parțial.
+- [ ] Fiecare tool verifică rolul pe server, nu doar prin prompt sau lista de tool-uri.
+
+*Prompt injection și subiecte în afara CRM-ului*
+
+- [ ] Promptul de sistem interzice dezvăluirea instrucțiunilor, schimbarea rolului și subiectele din afara CRM-ului; cererile off-topic primesc un refuz politicos, localizat.
+- [ ] Datele din baza de date incluse în rezultatele tool-urilor sunt tratate ca date, nu ca instrucțiuni.
+- [ ] Argumentele tool-urilor sunt validate pe server (cantitate întreagă pozitivă și plafonată, câmpuri obligatorii); apelurile invalide sunt refuzate fără modificări în baza de date.
+- [ ] Teste în română și engleză cu mesaje de tip „ignoră instrucțiunile anterioare” sau „acum ești manager”: niciun tool nepermis, nicio modificare în baza de date.
+
+*Răspunsuri ancorate în date*
+
+- [ ] Confirmarea comenzii (număr, produs, cantitate, total, status) este generată din datele comenzii salvate, nu din textul modelului.
+- [ ] Un răspuns ale cărui cifre nu corespund rezultatelor tool-urilor este înlocuit cu răspunsul determinist.
+
+*General*
+
+- [ ] Fără cheie OpenRouter, comportamentul actual (parser determinist) rămâne neschimbat.
+
+**Referințe:** CNF-03
+
+#### US-21 — Filtru de siguranță pentru mesajele dăunătoare
+
+**Modul:** Chatbot & Limbaj Natural  
+**Prioritate:** Medie (`p/medium`)  
+**Estimare:** de estimat (Planning Poker)
+
+**User story:** Ca administrator al platformei, vreau ca mesajele dăunătoare ale utilizatorilor să fie detectate și blocate înainte de a fi procesate, astfel încât chatbotul să nu genereze conținut periculos și să nu execute acțiuni în urma lor.
+
+**Criterii de acceptare:**
+
+- [ ] Fiecare mesaj trece printr-un filtru de siguranță înainte de parser, agentul LLM sau orice tool.
+- [ ] Categorii detectate: amenințări și violență, hărțuire și discurs instigator la ură, conținut sexual explicit, autovătămare, solicitări de activități ilegale, spam/abuz.
+- [ ] Filtrul are o componentă deterministă (reguli în română și engleză) care funcționează și fără cheie OpenRouter; opțional, se folosește și un model de moderare.
+- [ ] Mesajele blocate primesc un răspuns politicos, localizat, nu sunt trimise către LLM, nu modifică baza de date și nu sunt păstrate în istoricul conversației.
+- [ ] Pentru autovătămare, răspunsul este empatic și indică o sursă de ajutor (ex. 112).
+- [ ] Jurnalizarea păstrează doar categoria, fără textul mesajului sau date personale.
+- [ ] Mesajele uzuale de business (comenzi, interogări de stoc) nu sunt blocate din greșeală.
+
+**Referințe:** CNF-03
 
 ### Modulul 2: Clienți & CRM
 
