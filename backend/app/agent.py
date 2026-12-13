@@ -18,6 +18,7 @@ from app.database import Product
 from app.inventory_service import find_product_by_name
 from app.order_service import (
     InsufficientStockError,
+    OrderProcessingError,
     ProductNotFoundError,
     place_order,
 )
@@ -234,6 +235,18 @@ def _execute_tool(
         except ClientIdentityConflictError as exc:
             return (
                 {"ok": False, "error": "client_conflict", "detail": str(exc)},
+                "order",
+                entities,
+                None,
+                None,
+            )
+        except OrderProcessingError:
+            return (
+                {
+                    "ok": False,
+                    "error": "order_processing_failed",
+                    "detail": "The database was busy; nothing was changed. Ask the user to retry.",
+                },
                 "order",
                 entities,
                 None,

@@ -1,8 +1,10 @@
-"""End-to-end order placement service (US-11)."""
+"""End-to-end order placement service (US-11) with atomic stock updates (US-12)."""
 
 from dataclasses import dataclass
+import time
 
 from sqlalchemy import update
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.client_service import ClientIdentityConflictError
@@ -11,6 +13,11 @@ from app.identity import normalize_email, normalize_name, normalize_phone
 from app.inventory_service import find_product_by_name
 
 ORDER_STATUS_NEW = "Nouă"
+
+# SQLite allows one writer at a time. A concurrent order waits up to the driver's busy
+# timeout; if it still finds the database locked, the whole transaction is retried.
+LOCKED_RETRY_ATTEMPTS = 3
+LOCKED_RETRY_BACKOFF_SECONDS = 0.1
 
 
 class ProductNotFoundError(Exception):
@@ -31,6 +38,13 @@ class InsufficientStockError(Exception):
         self.product_name = product_name
         self.available = available
         self.requested = requested
+
+
+class OrderProcessingError(Exception):
+    """Raised when the order could not be written (e.g. the database stayed locked).
+
+    The transaction was rolled back, so neither the stock nor the clients changed.
+    """
 
 
 @dataclass(frozen=True)
@@ -103,10 +117,56 @@ def place_order(
     phone: str | None = None,
     email: str | None = None,
 ) -> OrderPlacementResult:
-    """Validate stock, resolve/create client, decrement stock, and persist the order atomically."""
+    """Validate stock, resolve/create client, decrement stock, and persist the order atomically.
+
+    The stock decrement, the client and the order are written in one transaction, so a
+    failure leaves no partial changes (US-12). The decrement is a conditional
+    ``UPDATE ... WHERE stock_quantity >= quantity``, so concurrent orders can never sell
+    the same units: the database re-checks the stock while holding the write lock.
+
+    Raises ``ProductNotFoundError``, ``InsufficientStockError``,
+    ``ClientIdentityConflictError`` or ``OrderProcessingError``.
+    """
     if quantity <= 0:
         raise ValueError("Order quantity must be a positive integer")
 
+    for attempt in range(1, LOCKED_RETRY_ATTEMPTS + 1):
+        try:
+            return _place_order_once(
+                db,
+                product_name=product_name,
+                quantity=quantity,
+                client_name=client_name,
+                phone=phone,
+                email=email,
+            )
+        except OperationalError as exc:
+            db.rollback()
+            if not _is_database_locked(exc):
+                raise
+            if attempt == LOCKED_RETRY_ATTEMPTS:
+                raise OrderProcessingError(
+                    "The database is busy; the order was not placed"
+                ) from exc
+            time.sleep(LOCKED_RETRY_BACKOFF_SECONDS * attempt)
+    raise AssertionError("unreachable")
+
+
+def _is_database_locked(exc: OperationalError) -> bool:
+    message = str(exc.orig).lower()
+    return "database is locked" in message or "database is busy" in message
+
+
+def _place_order_once(
+    db: Session,
+    *,
+    product_name: str,
+    quantity: int,
+    client_name: str,
+    phone: str | None,
+    email: str | None,
+) -> OrderPlacementResult:
+    """Run one attempt of the order transaction; rolls back everything on any error."""
     product = find_product_by_name(db, product_name)
     if product is None:
         raise ProductNotFoundError(product_name)
