@@ -12,13 +12,18 @@ from the database without modifying it, and the only database write is creating 
 client once an "add client" request has a valid name, phone number and email.
 """
 
+import difflib
+import re
+from typing import Literal
+
 from sqlalchemy.orm import Session
 
 from app.agent import run_agent_turn
+from app.auth import StaffRole, issue_role_token, verify_totp
 from app.client_service import ClientIdentityConflictError, resolve_or_create_client
 from app.conversation import ConversationState, ConversationStore, PendingRequest
 from app.inventory_service import list_product_names, list_products_reply, stock_query_reply
-from app.locales import get_messages
+from app.locales import DEFAULT_LOCALE, detect_locale, get_messages, normalize_locale
 from app.nlp.contact import extract_email, extract_phone, strip_contact_details
 from app.nlp.fallback import (
     extract_bare_name,
@@ -27,6 +32,7 @@ from app.nlp.fallback import (
     extract_slot_answer,
     is_cancel_request,
 )
+from app.nlp.normalizer import strip_diacritics
 from app.nlp.parser import format_reply, parse_message
 from app.order_service import (
     InsufficientStockError,
@@ -41,6 +47,7 @@ from app.schemas import (
     IntentType,
     OrderRecord,
     ParsedMessage,
+    Role,
     SlotName,
 )
 
@@ -124,6 +131,9 @@ def _response(
     missing: list[SlotName] | None = None,
     client_record: ClientResolutionResponse | None = None,
     order_record: OrderRecord | None = None,
+    role: Role = "customer",
+    auth_token: str | None = None,
+    needs_clarification: bool | None = None,
 ) -> CommandResponse:
     missing = missing or []
     return CommandResponse(
@@ -133,11 +143,13 @@ def _response(
         entities=entities,
         source=source,  # type: ignore[arg-type]
         reply=reply,
-        needs_clarification=bool(missing),
+        needs_clarification=bool(missing) if needs_clarification is None else needs_clarification,
         missing_fields=missing,
         order_ready=intent == "order" and not missing,
         client_record=client_record,
         order_record=order_record,
+        role=role,
+        auth_token=auth_token,
     )
 
 
@@ -344,11 +356,26 @@ def _create_client(
 
 
 def _start(
-    prompt: str, state: ConversationState, parsed: ParsedMessage, locale: str, db: Session
+    prompt: str,
+    state: ConversationState,
+    parsed: ParsedMessage,
+    locale: str,
+    db: Session,
+    role: Role = "customer",
 ) -> CommandResponse:
     """Handle a message that is not continuing a clarification."""
     state.pending = None
     if parsed.intent == "add_client":
+        if role not in ("operator", "manager"):
+            return _response(
+                prompt,
+                "add_client",
+                parsed.entities,
+                get_messages(locale)["role_forbidden"],
+                parsed.confidence,
+                parsed.source,
+                role=role,
+            )
         # The new client's name is never taken from the remembered client.
         return _advance_add_client(prompt, state, parsed, locale, db)
 
@@ -462,6 +489,7 @@ def _continue(
     locale: str,
     db: Session,
     catalog_products: list[str],
+    role: Role = "customer",
 ) -> CommandResponse:
     """Handle a follow-up message while a clarification is pending."""
     pending = state.pending
@@ -476,7 +504,7 @@ def _continue(
     if pending.intent == "add_client":
         if parsed.intent in ("order", "stock_query"):
             # The user moved on to another request: it replaces the pending client.
-            return _start(prompt, state, parsed, locale, db)
+            return _start(prompt, state, parsed, locale, db, role)
         return _continue_add_client(prompt, state, parsed, locale, db)
 
     if parsed.intent == "list_products":
@@ -493,7 +521,7 @@ def _continue(
 
     if parsed.intent == "add_client":
         # An explicit "add client" request always replaces a pending order/stock query.
-        return _start(prompt, state, parsed, locale, db)
+        return _start(prompt, state, parsed, locale, db, role)
 
     if parsed.intent in REQUIRED_SLOTS:
         with_known_client = parsed.entities.model_copy(
@@ -505,7 +533,7 @@ def _continue(
         ) == (None, None)
         if is_complete or switched_intent:
             # The user started a new request: it replaces the pending one.
-            return _start(prompt, state, parsed, locale, db)
+            return _start(prompt, state, parsed, locale, db, role)
         if parsed.intent == pending.intent:
             # Same intent restated with partial details: newer values win.
             pending.entities = _merge(pending.entities, parsed.entities)
@@ -548,19 +576,184 @@ def _continue(
     return _ask(prompt, pending, locale)
 
 
+MAX_AUTH_ATTEMPTS = 3
+
+_LOGOUT_PATTERN = re.compile(
+    r"^(?:logout|log\s+out|sign\s+out|iesire|delogare|switch(?:\s+back)?\s+to\s+customer|revino\s+la\s+(?:client|customer))\b[!.?\s]*$",
+    re.IGNORECASE,
+)
+_AUTH_ROLE_PATTERN = re.compile(
+    r"^(?:i(?:'m|\s+am)|switch(?:\s+to)?|login(?:\s+as)?|sunt|autentificare(?:\s+ca)?|treci\s+la)\s+(?:a\s+|ca\s+)?([a-z]+)\b",
+    re.IGNORECASE,
+)
+_TOTP_CODE_PATTERN = re.compile(r"(?<!\d)(\d{3}[\s\-]?\d{3})(?!\d)")
+
+
+def _resolve_staff_role(token: str) -> StaffRole | None:
+    lowered = token.lower()
+    if lowered in ("operator", "manager"):
+        return lowered  # type: ignore[return-value]
+    matches = difflib.get_close_matches(lowered, ("operator", "manager"), n=1, cutoff=0.75)
+    return matches[0] if matches else None  # type: ignore[return-value]
+
+
+def _clear_pending_auth(state: ConversationState) -> None:
+    state.pending_auth_role = None
+    state.pending_auth_attempts = 0
+
+
+def _handle_conversational_auth(
+    prompt: str, state: ConversationState, current_role: Role, locale: str
+) -> CommandResponse | None:
+    """Handle role elevation via TOTP and logout locally before any external LLM call."""
+    cleaned = strip_diacritics(prompt).strip()
+    if not cleaned:
+        return None
+    replies = get_messages(locale)
+
+    if _LOGOUT_PATTERN.match(cleaned):
+        _clear_pending_auth(state)
+        state.pending = None
+        state.client = None
+        state.messages.clear()
+        return _response(
+            prompt,
+            "auth",
+            ExtractedEntities(),
+            replies["auth_logged_out"],
+            confidence=1.0,
+            source="fallback",
+            role="customer",
+            auth_token="",
+        )
+
+    role_match = _AUTH_ROLE_PATTERN.match(cleaned)
+    matched_staff_role = _resolve_staff_role(role_match.group(1)) if role_match else None
+    if state.pending_auth_role is not None and matched_staff_role is None:
+        if is_cancel_request(prompt):
+            _clear_pending_auth(state)
+            return _response(
+                prompt,
+                "auth",
+                ExtractedEntities(),
+                replies["clarification_cancelled"],
+                confidence=1.0,
+                source="fallback",
+                role=current_role,
+            )
+
+        code_match = _TOTP_CODE_PATTERN.search(cleaned)
+        if code_match and verify_totp(state.pending_auth_role, code_match.group(1)):
+            target_role = state.pending_auth_role
+            _clear_pending_auth(state)
+            token = issue_role_token(target_role)
+            return _response(
+                prompt,
+                "auth",
+                ExtractedEntities(),
+                replies["auth_elevated"].format(role=target_role),
+                confidence=1.0,
+                source="fallback",
+                role=target_role,
+                auth_token=token,
+            )
+
+        state.pending_auth_attempts += 1
+        if state.pending_auth_attempts >= MAX_AUTH_ATTEMPTS:
+            _clear_pending_auth(state)
+            return _response(
+                prompt,
+                "auth",
+                ExtractedEntities(),
+                replies["auth_abandoned"].format(role=current_role),
+                confidence=1.0,
+                source="fallback",
+                role=current_role,
+            )
+        return _response(
+            prompt,
+            "auth",
+            ExtractedEntities(),
+            replies["auth_invalid_totp"],
+            confidence=1.0,
+            source="fallback",
+            role=current_role,
+            needs_clarification=True,
+        )
+
+    if matched_staff_role is not None:
+        target_role = matched_staff_role
+        code_match = _TOTP_CODE_PATTERN.search(cleaned)
+        if code_match:
+            if verify_totp(target_role, code_match.group(1)):
+                _clear_pending_auth(state)
+                token = issue_role_token(target_role)
+                return _response(
+                    prompt,
+                    "auth",
+                    ExtractedEntities(),
+                    replies["auth_elevated"].format(role=target_role),
+                    confidence=1.0,
+                    source="fallback",
+                    role=target_role,
+                    auth_token=token,
+                )
+            state.pending_auth_role = target_role
+            state.pending_auth_attempts = 1
+            return _response(
+                prompt,
+                "auth",
+                ExtractedEntities(),
+                replies["auth_invalid_totp"],
+                confidence=1.0,
+                source="fallback",
+                role=current_role,
+                needs_clarification=True,
+            )
+
+        state.pending_auth_role = target_role
+        state.pending_auth_attempts = 0
+        return _response(
+            prompt,
+            "auth",
+            ExtractedEntities(),
+            replies["auth_ask_totp"].format(role=target_role),
+            confidence=1.0,
+            source="fallback",
+            role=current_role,
+            needs_clarification=True,
+        )
+
+    return None
+
+
 def handle_turn(
     prompt: str,
-    locale: str,
+    locale: str | None,
     conversation_id: str | None,
     store: ConversationStore,
     db: Session,
+    role: Role = "customer",
 ) -> CommandResponse:
     """Process one chat message using and updating the conversation's stored context."""
     state = store.get(conversation_id) or ConversationState()
     conversation_id = conversation_id or store.new_id()
 
-    agent_response = run_agent_turn(prompt, state, db)
+    if locale is not None:
+        resolved_locale = normalize_locale(locale)
+    else:
+        resolved_locale = detect_locale(prompt, fallback=state.locale or DEFAULT_LOCALE)
+    state.locale = resolved_locale
+
+    auth_response = _handle_conversational_auth(prompt, state, role, resolved_locale)
+    if auth_response is not None:
+        store.save(conversation_id, state)
+        auth_response.conversation_id = conversation_id
+        return auth_response
+
+    agent_response = run_agent_turn(prompt, state, db, role=role)
     if agent_response is not None:
+        agent_response.role = role
         store.save(conversation_id, state)
         agent_response.conversation_id = conversation_id
         return agent_response
@@ -568,16 +761,20 @@ def handle_turn(
     catalog_products = list_product_names(db)
 
     if state.pending is not None:
-        response = _continue(prompt, state, locale, db, catalog_products)
+        response = _continue(
+            prompt, state, resolved_locale, db, catalog_products, role=role
+        )
     else:
         response = _start(
             prompt,
             state,
             _parse(prompt, catalog_products),
-            locale,
+            resolved_locale,
             db,
+            role=role,
         )
 
+    response.role = role
     store.save(conversation_id, state)
     response.conversation_id = conversation_id
     return response

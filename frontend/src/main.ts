@@ -1,4 +1,12 @@
-import { API_BASE_URL, type ClientSummary } from "./api";
+import {
+  API_BASE_URL,
+  clearStoredAuth,
+  getAuthHeaders,
+  getStoredRole,
+  setStoredAuth,
+  type ClientSummary,
+  type UserRole,
+} from "./api";
 
 interface ClientRecord extends ClientSummary {
   created: boolean;
@@ -26,6 +34,8 @@ interface CommandResponse {
   order_ready: boolean;
   client_record: ClientRecord | null;
   order_record: OrderRecord | null;
+  role: UserRole;
+  auth_token?: string | null;
 }
 
 interface ChatMessage {
@@ -48,13 +58,27 @@ const STARTER_PROMPTS = [
   "What products are in the catalog?",
   "I want to order 1 laptop",
   "How many monitors are in stock?",
-  "Add a new client",
+  "Do you have keyboards available?",
 ];
 
 const input = document.getElementById("promptInput") as HTMLTextAreaElement;
 const button = document.getElementById("sendBtn") as HTMLButtonElement;
 const newChatButton = document.getElementById("newChatBtn") as HTMLButtonElement;
+const roleBadge = document.getElementById("roleBadge") as HTMLSpanElement;
+const dashboardLink = document.getElementById("dashboardLink") as HTMLAnchorElement;
 const chatLog = document.getElementById("chatLog") as HTMLDivElement;
+
+const ROLE_LABELS: Record<UserRole, string> = {
+  customer: "Customer",
+  operator: "Operator",
+  manager: "Manager",
+};
+
+function renderRoleState(role: UserRole): void {
+  roleBadge.textContent = ROLE_LABELS[role];
+  roleBadge.className = `role-badge role-${role}`;
+  dashboardLink.hidden = role === "customer";
+}
 
 let isSending = false;
 // Keeps the backend conversation context so clarification answers (e.g. "5") are understood.
@@ -395,10 +419,15 @@ async function sendPrompt(rawPrompt: string): Promise<void> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/command`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...getAuthHeaders() },
       body: JSON.stringify({ prompt: promptText, conversation_id: conversationId }),
       signal: abortController.signal,
     });
+
+    if (response.status === 401) {
+      clearStoredAuth();
+      renderRoleState("customer");
+    }
 
     if (!response.ok) {
       throw new Error(`Server responded with status ${response.status}`);
@@ -406,6 +435,16 @@ async function sendPrompt(rawPrompt: string): Promise<void> {
 
     const data: CommandResponse = await response.json();
     if (requestToken !== activeRequestToken) return;
+
+    if (data.auth_token === "") {
+      clearStoredAuth();
+      renderRoleState("customer");
+    } else if (data.auth_token) {
+      setStoredAuth(data.role, data.auth_token);
+      renderRoleState(data.role);
+    } else {
+      renderRoleState(data.role);
+    }
 
     conversationId = data.conversation_id;
     const botMessage: ChatMessage = {
@@ -487,6 +526,7 @@ button.addEventListener("click", () => {
 
 newChatButton.addEventListener("click", startNewChat);
 
+renderRoleState(getStoredRole());
 loadPersistedChat();
 resizeTextarea();
 updateSendButtonState();

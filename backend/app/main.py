@@ -2,6 +2,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
+from app.auth import Role, build_otpauth_uri, get_current_role, get_totp_secret, require_roles
 from app.conversation import ConversationStore, get_conversation_store
 from app.client_service import (
     ClientIdentityConflictError,
@@ -44,6 +45,11 @@ def on_startup() -> None:
         # A fresh database gets the demo catalog so the chatbot has stock to work with.
         if db.query(Product).first() is None:
             seed_products(db)
+    print(
+        "\n[RBAC] Copy a setup key into your authenticator app (Google Authenticator / Authy):\n"
+        f"  operator -> secret: {get_totp_secret('operator')} | uri: {build_otpauth_uri('operator')}\n"
+        f"  manager  -> secret: {get_totp_secret('manager')} | uri: {build_otpauth_uri('manager')}\n"
+    )
 
 
 @app.get("/health")
@@ -53,7 +59,9 @@ def health_check() -> dict[str, str]:
 
 @app.post("/api/clients/resolve", response_model=ClientResolutionResponse)
 def resolve_client(
-    data: ClientResolutionRequest, db: Session = Depends(get_db)
+    data: ClientResolutionRequest,
+    db: Session = Depends(get_db),
+    _: Role = Depends(require_roles("operator", "manager")),
 ) -> ClientResolutionResponse:
     try:
         result = resolve_or_create_client(db, data.name, data.phone, data.email)
@@ -74,14 +82,21 @@ def resolve_client(
 
 
 @app.get("/api/clients", response_model=list[ClientRecord])
-def list_clients(db: Session = Depends(get_db)) -> list[ClientRecord]:
+def list_clients(
+    db: Session = Depends(get_db),
+    _: Role = Depends(require_roles("operator", "manager")),
+) -> list[ClientRecord]:
     """List stored clients, newest first (used by the dashboard, US-07)."""
     clients = db.query(Client).order_by(Client.id.desc()).all()
     return [ClientRecord.model_validate(client) for client in clients]
 
 
 @app.post("/api/products", response_model=ProductRecord, status_code=201)
-def add_product(data: ProductCreate, db: Session = Depends(get_db)) -> ProductRecord:
+def add_product(
+    data: ProductCreate,
+    db: Session = Depends(get_db),
+    _: Role = Depends(require_roles("manager")),
+) -> ProductRecord:
     """Add a new product with its initial stock (US-08)."""
     try:
         product = create_product(db, data.name, data.price, data.stock_quantity)
@@ -101,5 +116,6 @@ def process_command(
     data: NaturalLanguagePrompt,
     store: ConversationStore = Depends(get_conversation_store),
     db: Session = Depends(get_db),
+    role: Role = Depends(get_current_role),
 ) -> CommandResponse:
-    return handle_turn(data.prompt, data.locale, data.conversation_id, store, db)
+    return handle_turn(data.prompt, data.locale, data.conversation_id, store, db, role=role)

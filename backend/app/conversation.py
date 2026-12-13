@@ -38,12 +38,20 @@ class ConversationState:
 
     client: str | None = None
     pending: PendingRequest | None = None
+    pending_auth_role: Literal["operator", "manager"] | None = None
+    pending_auth_attempts: int = 0
+    locale: str | None = None
     messages: list[dict[str, Any]] = field(default_factory=list)
     updated_at: float = 0.0
 
     @property
     def is_empty(self) -> bool:
-        return self.client is None and self.pending is None and not self.messages
+        return (
+            self.client is None
+            and self.pending is None
+            and self.pending_auth_role is None
+            and not self.messages
+        )
 
 
 class ConversationStore:

@@ -1,5 +1,6 @@
 """Tests for adding products with initial stock and the demo catalog (US-08)."""
 
+from collections.abc import Iterator
 from typing import Any
 
 from fastapi.testclient import TestClient
@@ -8,12 +9,21 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import database, main
+from app.auth import get_current_role
 from app.database import Product
 from app.identity import normalize_name
 from app.inventory_service import load_demo_products, seed_products
 from app.main import app
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def authorize_manager() -> Iterator[None]:
+    """Run product domain tests under the manager role."""
+    app.dependency_overrides[get_current_role] = lambda: "manager"
+    yield
+    app.dependency_overrides.pop(get_current_role, None)
 
 HDMI = {"name": "Cablu HDMI 2m", "price": 39, "stock_quantity": 80}
 

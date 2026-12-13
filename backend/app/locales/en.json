@@ -36,5 +36,11 @@
   "client_conflict": "The phone number or email already belongs to another registered client, so I did not create the client {client}. Please check the details and try again.",
   "order_confirmed": "Order #{order_id} has been placed for {client}: {quantity}x {product}. Total: {total} RON. Status: {status}.",
   "order_product_not_found": "Product \"{product}\" does not exist in the catalog, so the order could not be placed.",
-  "order_insufficient_stock": "Insufficient stock for {product}: requested {requested} units, but only {available} available. The order was not placed."
+  "order_insufficient_stock": "Insufficient stock for {product}: requested {requested} units, but only {available} available. The order was not placed.",
+  "auth_elevated": "Your role is now {role}. You now have access to the corresponding features.",
+  "auth_ask_totp": "Enter the 6-digit code from your authenticator app to activate the {role} role.",
+  "auth_invalid_totp": "That 6-digit code is invalid or expired. Please try again (or type 'cancel').",
+  "auth_abandoned": "Too many invalid codes. Role switch cancelled; you remain in the {role} role.",
+  "auth_logged_out": "You have switched back to the customer role.",
+  "role_forbidden": "This action requires operator or manager permissions. Type 'I am operator' or 'I am manager' and confirm with your authenticator app code."
 }
