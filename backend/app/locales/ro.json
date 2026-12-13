@@ -37,6 +37,7 @@
   "order_confirmed": "Comanda #{order_id} a fost plasată cu succes pentru {client}: {quantity}x {product}. Total: {total} RON. Status: {status}.",
   "order_product_not_found": "Produsul \"{product}\" nu există în catalog, așa că nu am putut plasa comanda.",
   "order_insufficient_stock": "Stoc insuficient pentru {product}: ai solicitat {requested} bucăți, dar sunt disponibile doar {available} bucăți. Comanda nu a fost plasată.",
+  "order_processing_failed": "Nu am putut procesa comanda acum, deoarece sistemul este ocupat. Nu s-a modificat nimic (stocul a rămas neschimbat); te rog să încerci din nou.",
   "auth_elevated": "Rolul tău a fost schimbat în {role}. Acum ai acces la funcționalitățile corespunzătoare.",
   "auth_ask_totp": "Introdu codul din 6 cifre din aplicația de autentificare pentru a activa rolul {role}.",
   "auth_invalid_totp": "Codul din 6 cifre este incorect sau expirat. Încearcă din nou (sau scrie „anulează”).",

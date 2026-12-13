@@ -37,6 +37,7 @@
   "order_confirmed": "Order #{order_id} has been placed for {client}: {quantity}x {product}. Total: {total} RON. Status: {status}.",
   "order_product_not_found": "Product \"{product}\" does not exist in the catalog, so the order could not be placed.",
   "order_insufficient_stock": "Insufficient stock for {product}: requested {requested} units, but only {available} available. The order was not placed.",
+  "order_processing_failed": "I could not process the order right now because the system is busy. Nothing was changed (stock is unchanged); please try again.",
   "auth_elevated": "Your role is now {role}. You now have access to the corresponding features.",
   "auth_ask_totp": "Enter the 6-digit code from your authenticator app to activate the {role} role.",
   "auth_invalid_totp": "That 6-digit code is invalid or expired. Please try again (or type 'cancel').",

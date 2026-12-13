@@ -30,6 +30,14 @@ When an `order` request has all required slots (`product`, `quantity`, `client`)
 4. Saves the `Order` with status `"Nouă"`, unit price, and computed `total_price`.
 5. Returns a localized confirmation containing the order number (`#id`) and total in `RON`, along with `order_record` and `client_record`.
 
+### Stock Validation & Atomic Updates (US-12)
+
+- **Valid only with enough stock:** an order is placed only if `stock_quantity >= quantity`; otherwise it is refused with the available quantity and nothing is written.
+- **One transaction:** the stock decrement, the client (if new) and the order are written in a single transaction. Any failure (client conflict, invalid data, a database error at commit) rolls everything back, so stock is never decremented without an order and no client is left behind.
+- **Concurrent orders:** the decrement is a conditional `UPDATE products SET stock_quantity = stock_quantity - :qty WHERE id = :id AND stock_quantity >= :qty`. SQLite runs it under its single-writer lock, so two orders cannot sell the same units; the loser gets the insufficient-stock reply with the fresh quantity. The `stock_quantity >= 0` check constraint is a last safeguard.
+- **Busy database:** an order that finds the database locked by another writer is retried (3 attempts with backoff). If it is still locked, the chat answers `order_processing_failed` ("nothing was changed, please try again") instead of an HTTP 500.
+- Tests in `tests/test_order_atomicity.py` run real concurrent orders on a temporary SQLite file.
+
 ## Conversational RBAC & TOTP 2FA (US-19)
 
 Chat sessions start in the **`customer`** role by default (catalog browsing, stock checks, and placing own orders). Staff roles (**`operator`** and **`manager`**) authenticate directly in chat using an RFC 6238 Authenticator App (Google Authenticator / Authy) without a separate login page:

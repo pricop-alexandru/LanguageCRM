@@ -36,6 +36,7 @@ from app.nlp.normalizer import strip_diacritics
 from app.nlp.parser import format_reply, parse_message
 from app.order_service import (
     InsufficientStockError,
+    OrderProcessingError,
     ProductNotFoundError,
     place_order,
 )
@@ -230,6 +231,15 @@ def _place_order(
             parsed.intent,
             entities,
             replies["client_conflict"].format(client=entities.client),
+            confidence=parsed.confidence,
+            source=parsed.source,
+        )
+    except OrderProcessingError:
+        return _response(
+            prompt,
+            parsed.intent,
+            entities,
+            replies["order_processing_failed"],
             confidence=parsed.confidence,
             source=parsed.source,
         )
