@@ -52,6 +52,10 @@ EN_PACK = LanguagePack(
         r"^(hello|hi|hey|good\s+(?:morning|afternoon|evening)|greetings)\b[!.?\s]*$",
         re.IGNORECASE,
     ),
+    list_products_keywords=re.compile(
+        r"\b(what\s+products|which\s+products|list\s+(?:all\s+)?products|show\s+(?:me\s+)?(?:the\s+)?(?:catalog|products)|what\s+do\s+you\s+sell|don'?t\s+know\s+(?:what|the)\s+products)\b",
+        re.IGNORECASE,
+    ),
     stock_keywords=re.compile(
         r"\b(stock|available|availability|how\s+many|do\s+you\s+have|in\s+stock)\b",
         re.IGNORECASE,

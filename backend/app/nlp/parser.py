@@ -13,6 +13,7 @@ from app.nlp.fallback import (
     is_add_client_request,
 )
 from app.nlp.lang import ALL_AMBIGUOUS_PRODUCT_WORDS
+from app.nlp.llm_client import llm_extract_message
 from app.nlp.normalizer import normalize_text
 from app.schemas import ExtractedEntities, IntentType, ParsedMessage
 
@@ -24,7 +25,14 @@ HTTP_TIMEOUT_SECONDS = 3.0
 MIN_CONFIDENCE_THRESHOLD = 0.55
 AMBIGUITY_PROB_THRESHOLD = 0.85
 
-VALID_INTENTS: set[str] = {"order", "stock_query", "add_client", "greeting", "unknown"}
+VALID_INTENTS: set[str] = {
+    "order",
+    "stock_query",
+    "list_products",
+    "add_client",
+    "greeting",
+    "unknown",
+}
 
 
 def build_decider_payload(prompt: str, model: str) -> dict[str, Any]:
@@ -134,8 +142,10 @@ def call_openrouter_decider(prompt: str, api_key: str, model: str) -> ParsedMess
         return parse_decider_response(prompt, response.json())
 
 
-def parse_message(prompt: str) -> ParsedMessage:
-    """Parse a customer message using OpenRouter Decider with deterministic fallback."""
+def parse_message(
+    prompt: str, catalog_products: list[str] | None = None
+) -> ParsedMessage:
+    """Parse a customer message using OpenRouter LLM/Decider with deterministic fallback."""
     if not prompt or not prompt.strip():
         return ParsedMessage(intent="unknown", confidence=1.0)
 
@@ -145,6 +155,12 @@ def parse_message(prompt: str) -> ParsedMessage:
     if api_key and not is_add_client_request(prompt):
         # Explicit "add client" requests are recognised locally, so the message
         # (which usually carries personal contact data) is not sent anywhere.
+        if catalog_products is not None:
+            llm_result = llm_extract_message(prompt, catalog_products)
+            if llm_result is not None:
+                if llm_result.intent == "add_client":
+                    llm_result.entities = extract_add_client_entities(prompt)
+                return llm_result
         try:
             return call_openrouter_decider(prompt=prompt, api_key=api_key, model=model)
         except Exception as exc:

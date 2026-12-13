@@ -8,6 +8,9 @@
   "stock_query_not_found": "Product \"{product}\" does not exist in the catalog.",
   "stock_query_available": "{product}: {quantity} units available in stock.",
   "stock_query_unavailable": "{product}: currently unavailable (0 units in stock).",
+  "catalog_list": "Available products in the catalog: {items}.",
+  "catalog_item": "{product} ({quantity} units, {price} RON)",
+  "catalog_empty": "There are currently no products in the catalog.",
   "unknown": "I could not determine the exact intent. Please clearly specify the product and quantity or your stock question.",
   "clarify_order_product": "I understood you want to order {quantity} units. Which product would you like?",
   "clarify_order_quantity": "How many {product} would you like to order?",
@@ -30,5 +33,8 @@
   "invalid_email": "The email address \"{value}\" doesn't look valid. Please send it again, for example: name@example.com.",
   "client_created": "I created the client {client} (phone {phone}, email {email}).",
   "client_already_exists": "The client {client} already exists (phone {phone}, email {email}). I did not create a duplicate.",
-  "client_conflict": "The phone number or email already belongs to another registered client, so I did not create the client {client}. Please check the details and try again."
+  "client_conflict": "The phone number or email already belongs to another registered client, so I did not create the client {client}. Please check the details and try again.",
+  "order_confirmed": "Order #{order_id} has been placed for {client}: {quantity}x {product}. Total: {total} RON. Status: {status}.",
+  "order_product_not_found": "Product \"{product}\" does not exist in the catalog, so the order could not be placed.",
+  "order_insufficient_stock": "Insufficient stock for {product}: requested {requested} units, but only {available} available. The order was not placed."
 }

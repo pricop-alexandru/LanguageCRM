@@ -1,9 +1,11 @@
 from collections.abc import Generator
+from datetime import datetime, timezone
 
 from sqlalchemy import (
     CheckConstraint,
     Column,
     create_engine,
+    DateTime,
     Float,
     ForeignKey,
     inspect,
@@ -34,13 +36,28 @@ class Client(Base):
     phone = Column(String, unique=True, index=True, nullable=True)
     normalized_name = Column(String, index=True, nullable=True)
 
-# Order model skeleton
 class Order(Base):
     __tablename__ = "orders"
+    __table_args__ = (
+        CheckConstraint("quantity > 0", name="check_order_quantity_positive"),
+        CheckConstraint("unit_price >= 0", name="check_order_unit_price_nonnegative"),
+        CheckConstraint("total_price >= 0", name="check_order_total_price_nonnegative"),
+    )
+
     id = Column(Integer, primary_key=True, index=True)
-    client_id = Column(Integer, ForeignKey("clients.id"))
-    description = Column(String)
-    status = Column(String, default="Noua")
+    client_id = Column(Integer, ForeignKey("clients.id"), nullable=False, index=True)
+    product_id = Column(Integer, ForeignKey("products.id"), nullable=True, index=True)
+    product_name = Column(String, nullable=False, default="")
+    quantity = Column(Integer, nullable=False, default=1)
+    unit_price = Column(Float, nullable=False, default=0.0)
+    total_price = Column(Float, nullable=False, default=0.0)
+    description = Column(String, nullable=True)
+    status = Column(String, nullable=False, default="Nouă")
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
 
 
 class Product(Base):
@@ -56,7 +73,7 @@ class Product(Base):
     normalized_name = Column(String, index=True, nullable=False)
     stock_quantity = Column(Integer, nullable=False, default=0)
     # Unit price in RON.
-    price = Column(Float, nullable=False, default=0)
+    price = Column(Float, nullable=False, default=0.0)
 
     @validates("name")
     def normalize_product_name(self, _key: str, value: str) -> str:
@@ -68,8 +85,9 @@ class Product(Base):
 
 
 def init_db():
-    if inspect(engine).has_table("clients"):
-        columns = {column["name"] for column in inspect(engine).get_columns("clients")}
+    inspector = inspect(engine)
+    if inspector.has_table("clients"):
+        columns = {column["name"] for column in inspector.get_columns("clients")}
         with engine.begin() as connection:
             if "phone" not in columns:
                 connection.execute(text("ALTER TABLE clients ADD COLUMN phone VARCHAR"))
@@ -78,8 +96,8 @@ def init_db():
                     text("ALTER TABLE clients ADD COLUMN normalized_name VARCHAR")
                 )
 
-    if inspect(engine).has_table("products"):
-        columns = {column["name"] for column in inspect(engine).get_columns("products")}
+    if inspector.has_table("products"):
+        columns = {column["name"] for column in inspector.get_columns("products")}
         if "price" not in columns:
             # Products created before US-08 had no price; they default to 0.
             with engine.begin() as connection:
@@ -87,6 +105,29 @@ def init_db():
                     text("ALTER TABLE products ADD COLUMN price FLOAT NOT NULL DEFAULT 0")
                 )
 
+    if inspector.has_table("orders"):
+        columns = {column["name"] for column in inspector.get_columns("orders")}
+        with engine.begin() as connection:
+            if "product_id" not in columns:
+                connection.execute(text("ALTER TABLE orders ADD COLUMN product_id INTEGER"))
+            if "product_name" not in columns:
+                connection.execute(
+                    text("ALTER TABLE orders ADD COLUMN product_name VARCHAR NOT NULL DEFAULT ''")
+                )
+            if "quantity" not in columns:
+                connection.execute(
+                    text("ALTER TABLE orders ADD COLUMN quantity INTEGER NOT NULL DEFAULT 1")
+                )
+            if "unit_price" not in columns:
+                connection.execute(
+                    text("ALTER TABLE orders ADD COLUMN unit_price FLOAT NOT NULL DEFAULT 0")
+                )
+            if "total_price" not in columns:
+                connection.execute(
+                    text("ALTER TABLE orders ADD COLUMN total_price FLOAT NOT NULL DEFAULT 0")
+                )
+            if "created_at" not in columns:
+                connection.execute(text("ALTER TABLE orders ADD COLUMN created_at DATETIME"))
     Base.metadata.create_all(bind=engine)
     with engine.begin() as connection:
         rows = connection.execute(

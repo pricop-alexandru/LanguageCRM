@@ -9,6 +9,7 @@ services:
       - PYTHONUNBUFFERED=1
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       - OPENROUTER_DECIDER_MODEL=${OPENROUTER_DECIDER_MODEL:-perplexity/pplx-decider-flash-v1.3:free}
+      - OPENROUTER_CHAT_MODEL=${OPENROUTER_CHAT_MODEL:-nvidia/nemotron-3.5-super-vl:free}
 
   frontend:
     build: ./frontend
