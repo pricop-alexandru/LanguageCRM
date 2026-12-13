@@ -30,6 +30,18 @@ When an `order` request has all required slots (`product`, `quantity`, `client`)
 4. Saves the `Order` with status `"Nouă"`, unit price, and computed `total_price`.
 5. Returns a localized confirmation containing the order number (`#id`) and total in `RON`, along with `order_record` and `client_record`.
 
+## Conversational RBAC & TOTP 2FA (US-19)
+
+Chat sessions start in the **`customer`** role by default (catalog browsing, stock checks, and placing own orders). Staff roles (**`operator`** and **`manager`**) authenticate directly in chat using an RFC 6238 Authenticator App (Google Authenticator / Authy) without a separate login page:
+
+- **Setup Authenticator App (local dev):** Run `cd backend && uv run python -m app.auth` to print the `otpauth://` URIs, Base32 secrets (`OPERATOR_TOTP_SECRET`, `MANAGER_TOTP_SECRET`), and current 6-digit codes (or `uv run python -m app.auth --new` to generate fresh random Base32 secrets for `.env`).
+- **Elevate role in chat:** Say `"I am manager"` (or `"sunt operator"`), then reply with the 6-digit code from your authenticator app (or pass it in one message: `"I am manager, code 123456"`). Verification runs locally in `app/auth.py` and `app/dialogue.py`—TOTP codes are never forwarded to OpenRouter.
+- **Return to customer:** `"logout"` or `"ieșire"`.
+- **Signed Tokens & Endpoint Permissions (`app/auth.py`):**
+  - `POST /api/clients/resolve` & `GET /api/clients`: requires `operator` or `manager` (`401` if unauthenticated, `403` if insufficient role).
+  - `POST /api/products`: requires `manager`.
+  - `GET /api/products` & `POST /api/command`: accessible to all roles (`create_client` tool/flow is disabled for `customer`).
+
 ## Client Resolution (US-06)
 
 `POST /api/clients/resolve` reuses a stored client by normalized name, phone number or email, and creates one when no match exists. Romanian local numbers such as `07xxxxxxxx` are stored in canonical international form (`+407xxxxxxxx`); emails are stored lowercase. A lookup without a name that finds no client returns `404`; identifiers that match different clients return `409`.

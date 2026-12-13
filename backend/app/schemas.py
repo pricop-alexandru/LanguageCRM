@@ -5,14 +5,20 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.identity import normalize_email, normalize_phone
 
-IntentType = Literal["order", "stock_query", "list_products", "add_client", "greeting", "unknown"]
+IntentType = Literal[
+    "order", "stock_query", "list_products", "add_client", "greeting", "auth", "unknown"
+]
 ParserSource = Literal["openrouter", "fallback"]
 SlotName = Literal["product", "quantity", "client", "phone", "email"]
+Role = Literal["customer", "operator", "manager"]
 
 
 class NaturalLanguagePrompt(BaseModel):
     prompt: str
-    locale: str = Field(default="ro", description="Language locale ('ro' or 'en')")
+    locale: str | None = Field(
+        default=None,
+        description="Response locale ('ro' or 'en'); auto-detected when omitted",
+    )
     conversation_id: str | None = Field(
         default=None,
         max_length=64,
@@ -157,4 +163,9 @@ class CommandResponse(BaseModel):
     )
     order_record: OrderRecord | None = Field(
         default=None, description="The stored order, set when an order is placed"
+    )
+    role: Role = Field(default="customer", description="Active role for this response")
+    auth_token: str | None = Field(
+        default=None,
+        description="Signed bearer token when role changes; empty string clears stored token",
     )

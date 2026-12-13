@@ -28,6 +28,7 @@ from app.schemas import (
     ExtractedEntities,
     IntentType,
     OrderRecord,
+    Role,
 )
 
 logger = logging.getLogger(__name__)
@@ -127,6 +128,7 @@ def _execute_tool(
     arguments: dict[str, Any],
     db: Session,
     state: ConversationState,
+    role: Role = "customer",
 ) -> tuple[dict[str, Any], IntentType | None, ExtractedEntities | None, OrderRecord | None, ClientResolutionResponse | None]:
     """Execute one deterministic CRM tool against SQLite and return structured JSON output."""
     if name == "list_products":
@@ -282,6 +284,18 @@ def _execute_tool(
         )
 
     if name == "create_client":
+        if role not in ("operator", "manager"):
+            return (
+                {
+                    "ok": False,
+                    "error": "forbidden",
+                    "detail": "Operator or manager role required to register clients directly",
+                },
+                "add_client",
+                None,
+                None,
+                None,
+            )
         client_name = str(arguments.get("name") or "").strip()
         phone = str(arguments.get("phone") or "").strip() or None
         email = str(arguments.get("email") or "").strip() or None
@@ -324,6 +338,7 @@ def run_agent_turn(
     prompt: str,
     state: ConversationState,
     db: Session,
+    role: Role = "customer",
 ) -> CommandResponse | None:
     """Run one conversational turn with tool calling via OpenRouter.
 
@@ -339,8 +354,15 @@ def run_agent_turn(
         or DEFAULT_AGENT_MODEL
     )
 
+    allowed_tools = (
+        TOOLS
+        if role in ("operator", "manager")
+        else [t for t in TOOLS if t["function"]["name"] != "create_client"]
+    )
+    role_system_prompt = f"{SYSTEM_PROMPT}\nCurrent user role: {role}."
+
     working_messages: list[dict[str, Any]] = [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": role_system_prompt},
         *state.messages[-MAX_HISTORY_MESSAGES:],
         {"role": "user", "content": prompt},
     ]
@@ -363,7 +385,7 @@ def run_agent_turn(
                     "temperature": 0.3,
                     "max_tokens": 450,
                     "reasoning": {"effort": "none"},
-                    "tools": TOOLS,
+                    "tools": allowed_tools,
                     "messages": working_messages,
                 }
                 response = http.post(OPENROUTER_CHAT_URL, json=payload, headers=headers)
@@ -394,7 +416,7 @@ def run_agent_turn(
                         parsed_args = {}
 
                     tool_out, t_intent, t_entities, t_order, t_client = _execute_tool(
-                        tool_name, parsed_args, db, state
+                        tool_name, parsed_args, db, state, role=role
                     )
                     if t_intent is not None:
                         detected_intent = t_intent
@@ -437,4 +459,5 @@ def run_agent_turn(
         order_ready=order_record is not None,
         client_record=client_record,
         order_record=order_record,
+        role=role,
     )

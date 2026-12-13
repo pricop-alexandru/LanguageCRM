@@ -1,13 +1,23 @@
+from collections.abc import Iterator
 from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import database
+from app.auth import get_current_role
 from app.database import Client
 from app.main import app
 
 ION = {"name": "Ion Popescu", "phone": "07 22-123-456", "email": "Ion@Exemplu.ro"}
+
+
+@pytest.fixture(autouse=True)
+def authorize_manager() -> Iterator[None]:
+    """Run client domain tests under the manager role."""
+    app.dependency_overrides[get_current_role] = lambda: "manager"
+    yield
+    app.dependency_overrides.pop(get_current_role, None)
 
 
 @pytest.fixture

@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.auth import get_current_role
 from app.conversation import ConversationStore, get_conversation_store
 from app.database import Client as DBClient
 from app.dialogue import MAX_CLARIFICATION_ATTEMPTS
@@ -31,8 +32,10 @@ def isolated_store(monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     store = ConversationStore(ttl_seconds=900)
     app.dependency_overrides[get_conversation_store] = lambda: store
+    app.dependency_overrides[get_current_role] = lambda: "manager"
     yield store
     app.dependency_overrides.pop(get_conversation_store, None)
+    app.dependency_overrides.pop(get_current_role, None)
 
 
 def send(prompt: str, conversation_id: str | None = None, locale: str = "ro") -> dict[str, Any]:

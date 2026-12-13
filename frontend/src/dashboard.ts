@@ -1,4 +1,4 @@
-import { API_BASE_URL, type ClientSummary } from "./api";
+import { API_BASE_URL, getAuthHeaders, type ClientSummary } from "./api";
 
 const searchInput = document.getElementById("clientSearch") as HTMLInputElement;
 const tableBody = document.getElementById("clientsTableBody") as HTMLTableSectionElement;
@@ -39,7 +39,19 @@ async function loadClients(): Promise<void> {
   statusMessage.textContent = "Loading clients...";
   statusMessage.className = "status-message";
   try {
-    const response = await fetch(`${API_BASE_URL}/api/clients`);
+    const response = await fetch(`${API_BASE_URL}/api/clients`, {
+      headers: getAuthHeaders(),
+    });
+    if (response.status === 401 || response.status === 403) {
+      clients = [];
+      tableBody.replaceChildren();
+      emptyMessage.hidden = true;
+      noResultsMessage.hidden = true;
+      statusMessage.textContent =
+        "Operator or Manager access required. Switch roles in Chat (e.g. \"I am manager\") and enter your 6-digit authenticator code, then return here.";
+      statusMessage.className = "status-message status-error";
+      return;
+    }
     if (!response.ok) {
       throw new Error(`Server responded with status ${response.status}`);
     }
