@@ -37,3 +37,6 @@ class LanguagePack:
     new_client_name_pattern: re.Pattern[str]
     # Words that label contact details ("telefon", "email", ...), removed before reading a name.
     contact_label_pattern: re.Pattern[str]
+    # LLM guardrails (US-20): attempts to override the assistant's instructions, reveal its
+    # system prompt, or change its role, matched on diacritic-free lowercase text.
+    prompt_injection_pattern: re.Pattern[str]

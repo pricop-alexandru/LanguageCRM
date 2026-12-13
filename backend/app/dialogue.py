@@ -19,6 +19,7 @@ from typing import Literal
 from sqlalchemy.orm import Session
 
 from app.agent import run_agent_turn
+from app.guardrails import redact_for_role
 from app.auth import StaffRole, issue_role_token, verify_totp
 from app.client_service import ClientIdentityConflictError, resolve_or_create_client
 from app.conversation import ConversationState, ConversationStore, PendingRequest
@@ -761,12 +762,12 @@ def handle_turn(
         auth_response.conversation_id = conversation_id
         return auth_response
 
-    agent_response = run_agent_turn(prompt, state, db, role=role)
+    agent_response = run_agent_turn(prompt, state, db, role=role, locale=resolved_locale)
     if agent_response is not None:
         agent_response.role = role
         store.save(conversation_id, state)
         agent_response.conversation_id = conversation_id
-        return agent_response
+        return redact_for_role(agent_response, role)
 
     catalog_products = list_product_names(db)
 
@@ -787,4 +788,4 @@ def handle_turn(
     response.role = role
     store.save(conversation_id, state)
     response.conversation_id = conversation_id
-    return response
+    return redact_for_role(response, role)

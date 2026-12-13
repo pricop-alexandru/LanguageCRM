@@ -41,7 +41,10 @@ class ConversationState:
     pending_auth_role: Literal["operator", "manager"] | None = None
     pending_auth_attempts: int = 0
     locale: str | None = None
+    # Agent chat history, stored with contact details masked (US-20).
     messages: list[dict[str, Any]] = field(default_factory=list)
+    # Contact placeholders ("[phone_1]") and the real values they stand for (US-20).
+    contact_vault: dict[str, str] = field(default_factory=dict)
     updated_at: float = 0.0
 
     @property
@@ -120,7 +123,12 @@ def _copy(state: ConversationState | None) -> ConversationState | None:
     pending = state.pending
     if pending is not None:
         pending = replace(pending, entities=pending.entities.model_copy())
-    return replace(state, pending=pending, messages=[dict(m) for m in state.messages])
+    return replace(
+        state,
+        pending=pending,
+        messages=[dict(m) for m in state.messages],
+        contact_vault=dict(state.contact_vault),
+    )
 
 
 conversation_store = ConversationStore()

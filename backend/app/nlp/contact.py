@@ -5,6 +5,7 @@ Values are validated with the same rules the client service uses
 accepts can be stored as is.
 """
 
+from collections.abc import Callable
 import re
 
 from app.identity import normalize_email, normalize_phone
@@ -57,10 +58,21 @@ def extract_email(text: str) -> tuple[str | None, str | None]:
     return None, invalid
 
 
+def replace_contact_details(
+    text: str,
+    on_phone: Callable[[str], str],
+    on_email: Callable[[str], str],
+) -> str:
+    """Replace every email-like and phone-like span with the result of the given callback."""
+    replaced = _EMAIL_CANDIDATE.sub(lambda match: on_email(match.group(0)), text)
+    return _PHONE_CANDIDATE.sub(lambda match: on_phone(match.group(0)), replaced)
+
+
 def mask_contact_details(text: str) -> str:
     """Replace phone- and email-like text with placeholders before sending it to an external service."""
-    masked = _EMAIL_CANDIDATE.sub(EMAIL_PLACEHOLDER, text)
-    return _PHONE_CANDIDATE.sub(PHONE_PLACEHOLDER, masked)
+    return replace_contact_details(
+        text, lambda _phone: PHONE_PLACEHOLDER, lambda _email: EMAIL_PLACEHOLDER
+    )
 
 
 def strip_contact_details(text: str) -> str:

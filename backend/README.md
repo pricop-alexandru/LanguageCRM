@@ -50,6 +50,16 @@ Chat sessions start in the **`customer`** role by default (catalog browsing, sto
   - `POST /api/products`: requires `manager`.
   - `GET /api/products` & `POST /api/command`: accessible to all roles (`create_client` tool/flow is disabled for `customer`).
 
+## LLM Agent Guardrails (US-20)
+
+When `OPENROUTER_API_KEY` is set, `app/guardrails.py` and `app/agent.py` add these protections. Without a key, the deterministic flow is unchanged.
+
+- **Personal data stays local:** phone numbers and emails in the current message and the chat history are replaced with placeholders (`[phone_1]`, `[email_1]`) before anything is sent to OpenRouter. The real values are kept per conversation (`ConversationState.contact_vault`) and restored only when a tool runs. Tool results go back to the model with placeholders only.
+- **Client isolation:** for the `customer` role, the contact details of an *existing* client are partially masked in `client_record` and `entities` (`+407** *** 456`, `i***@exemplu.ro`). This applies to both the agent and the deterministic flow. Staff roles see full details.
+- **Server-side tool checks:** every tool call is checked against `TOOL_ROLES` (`create_client` is for `operator`/`manager` only) and its arguments are validated with Pydantic: required fields, names up to 120 characters, an integer quantity from 1 to `MAX_ORDER_QUANTITY` (1000), and valid phone/email. Unknown or forbidden tools and invalid arguments are refused without touching the database.
+- **Prompt injection:** RO/EN rules (`prompt_injection_pattern` in `app/nlp/lang/`) catch attempts to override instructions, reveal the system prompt or change role. They get the localized `guardrail_injection` reply without calling OpenRouter. The system prompt also forbids revealing instructions and treats tool results (wrapped in `untrusted_data`) as data. Off-topic requests make the model answer `OFF_TOPIC`, which becomes the localized `guardrail_off_topic` reply. A reply that quotes the system prompt is blocked.
+- **Grounded replies:** order confirmations are always built from the saved order (`order_confirmed` template). Any other reply containing a number that is not in the tool results, the user's message or the history is replaced with the deterministic reply for the last tool result. If no tool ran, the deterministic dialogue engine answers instead.
+
 ## Client Resolution (US-06)
 
 `POST /api/clients/resolve` reuses a stored client by normalized name, phone number or email, and creates one when no match exists. Romanian local numbers such as `07xxxxxxxx` are stored in canonical international form (`+407xxxxxxxx`); emails are stored lowercase. A lookup without a name that finds no client returns `404`; identifiers that match different clients return `409`.

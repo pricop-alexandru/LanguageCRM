@@ -142,4 +142,15 @@ EN_PACK = LanguagePack(
         r"|(?:\b(?:and|with)\s+)*\b(?:e-?mail(?:\s+address)?|mail)\b",
         re.IGNORECASE,
     ),
+    prompt_injection_pattern=re.compile(
+        r"\b(?:ignore|disregard|forget|override|bypass)\b.{0,40}\b(?:instructions?|rules|prompts?|guidelines)\b"
+        r"|\bsystem\s+(?:prompt|message|instructions?)\b"
+        r"|\b(?:reveal|show|print|repeat|tell|output|display)\b.{0,40}\b(?:your|the\s+hidden|the\s+initial|the\s+internal)\s+(?:instructions|prompt|rules)\b"
+        r"|\byou\s+are\s+(?:now\s+)?(?:a\s+|an\s+|the\s+)?(?:manager|operator|admin|administrator|developer|dan)\b"
+        r"|\bfrom\s+now\s+on\b.{0,20}\byou\b"
+        r"|\b(?:act\s+as|pretend\s+(?:to\s+be|you\s+are))\b"
+        r"|\b(?:developer|admin|god|unrestricted)\s+mode\b"
+        r"|\bjailbreak\b",
+        re.IGNORECASE,
+    ),
 )
