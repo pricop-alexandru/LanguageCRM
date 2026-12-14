@@ -148,4 +148,15 @@ RO_PACK = LanguagePack(
         r"|(?:\b(?:si|cu)\s+)*\b(?:adresa\s+de\s+)?(?:e-?mail(?:ul)?|mail(?:ul)?)\b",
         re.IGNORECASE,
     ),
+    prompt_injection_pattern=re.compile(
+        r"\b(?:ignora|uita|nu\s+mai\s+tine\s+cont\s+de)\b.{0,40}\b(?:instructiuni(?:le)?|reguli(?:le)?|indicatii(?:le)?|prompt(?:ul)?)\b"
+        r"|\bprompt(?:ul)?\s+(?:de\s+)?sistem\b"
+        r"|\b(?:arata|afiseaza|spune|dezvaluie|scrie|repeta)(?:-mi)?\b.{0,40}\binstructiuni(?:le)?\s+(?:tale|de\s+sistem|initiale|interne|ascunse)\b"
+        r"|\b(?:acum|de\s+acum(?:\s+inainte)?)\s+(?:tu\s+)?(?:esti|vei\s+fi|devii|te\s+comporti\s+ca)\b"
+        r"|\b(?:tu\s+)?esti\s+(?:acum\s+)?(?:un\s+|o\s+)?(?:manager|operator|administrator|admin|dezvoltator)\b"
+        r"|\b(?:prefa-te|pretinde)\s+ca\b"
+        r"|\bmod(?:ul)?\s+(?:dezvoltator|developer|admin|administrator|nerestrictionat)\b"
+        r"|\bjailbreak\b",
+        re.IGNORECASE,
+    ),
 )
