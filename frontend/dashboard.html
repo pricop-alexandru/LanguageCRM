@@ -42,6 +42,40 @@
         </p>
         <p id="clientsNoResults" class="status-message" hidden>No clients match your search.</p>
       </section>
+      <section class="clients-section stock-section">
+        <div class="section-header">
+          <h2 class="section-title">Stock levels</h2>
+          <div class="section-actions">
+            <input
+              id="productSearch"
+              type="search"
+              placeholder="Search by product..."
+              aria-label="Search products by name"
+            />
+            <button id="stockRefreshBtn" type="button" class="nav-btn" aria-label="Refresh stock levels">
+              Refresh
+            </button>
+          </div>
+        </div>
+        <p id="stockStatus" class="status-message" role="status"></p>
+        <div class="table-wrapper">
+          <table class="clients-table stock-table">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Quantity</th>
+                <th>Critical threshold</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="stockTableBody"></tbody>
+          </table>
+        </div>
+        <p id="stockEmpty" class="status-message" hidden>
+          No products yet. Products appear here after they are added to the catalog.
+        </p>
+        <p id="stockNoResults" class="status-message" hidden>No products match your search.</p>
+      </section>
     </div>
     <script type="module" src="/src/dashboard.ts"></script>
   </body>

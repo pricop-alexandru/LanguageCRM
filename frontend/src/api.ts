@@ -19,6 +19,15 @@ export interface ClientSummary {
   email: string | null;
 }
 
+/** A product as returned by `GET /api/products` (see `ProductRecord` in the backend). */
+export interface ProductSummary {
+  id: number;
+  name: string;
+  price: number;
+  stock_quantity: number;
+  critical_threshold: number;
+}
+
 function readStoredAuth(): StoredAuth | null {
   try {
     const raw = sessionStorage.getItem(AUTH_STORAGE_KEY);
