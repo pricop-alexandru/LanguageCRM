@@ -4,6 +4,7 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.identity import normalize_email, normalize_phone
+from app.inventory_service import CRITICAL_STOCK_THRESHOLD
 
 IntentType = Literal[
     "order", "stock_query", "list_products", "add_client", "greeting", "auth", "unknown"
@@ -103,6 +104,10 @@ class ProductRecord(BaseModel):
     name: str
     price: float
     stock_quantity: int
+    critical_threshold: int = Field(
+        default=CRITICAL_STOCK_THRESHOLD,
+        description="Stock level at or below which the product is considered critical (US-10)",
+    )
 
 
 class ExtractedEntities(BaseModel):

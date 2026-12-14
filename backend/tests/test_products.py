@@ -36,7 +36,13 @@ def test_new_product_is_created_and_persisted(test_sessionmaker: sessionmaker[Se
     response = add(HDMI)
 
     assert response.status_code == 201
-    assert response.json() == {"id": 1, "name": "Cablu HDMI 2m", "price": 39.0, "stock_quantity": 80}
+    assert response.json() == {
+        "id": 1,
+        "name": "Cablu HDMI 2m",
+        "price": 39.0,
+        "stock_quantity": 80,
+        "critical_threshold": 5,
+    }
     with test_sessionmaker() as db:
         stored = db.query(Product).one()
         assert (stored.name, stored.price, stored.stock_quantity) == ("Cablu HDMI 2m", 39.0, 80)
@@ -154,6 +160,18 @@ def test_seeded_products_are_listed(test_sessionmaker: sessionmaker[Session]) ->
     assert {"name": "Cablu HDMI 2m", "price": 39.0, "stock_quantity": 80} in [
         {k: p[k] for k in ("name", "price", "stock_quantity")} for p in products
     ]
+    assert all(p["critical_threshold"] == 5 for p in products)
+
+
+def test_stock_list_reflects_current_database_state() -> None:
+    """US-10: the dashboard feed mirrors live DB stock, including zero stock."""
+    add({**HDMI, "stock_quantity": 0})
+    add({"name": "Toner HP 59A negru", "price": 449.5, "stock_quantity": 3})
+
+    products = {p["name"]: p for p in client.get("/api/products").json()}
+
+    assert products["Cablu HDMI 2m"]["stock_quantity"] == 0
+    assert products["Toner HP 59A negru"]["stock_quantity"] == 3
 
 
 def test_startup_seeds_an_empty_database_only(

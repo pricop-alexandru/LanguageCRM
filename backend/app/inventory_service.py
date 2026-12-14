@@ -11,6 +11,10 @@ from app.locales import get_messages
 
 DEMO_PRODUCTS_PATH = Path(__file__).parent / "data" / "demo_products.json"
 
+# Stock at or below this level is considered critical in the dashboard (US-10);
+# the value is exposed on every product record so the UI stays display-only.
+CRITICAL_STOCK_THRESHOLD = 5
+
 
 class DuplicateProductError(Exception):
     """Raised when a product with the same normalized name already exists."""
