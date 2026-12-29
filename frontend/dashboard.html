@@ -55,6 +55,9 @@
             <button id="stockRefreshBtn" type="button" class="nav-btn" aria-label="Refresh stock levels">
               Refresh
             </button>
+            <button id="addProductBtn" type="button" class="nav-btn" aria-label="Add a new product to the catalog">
+              Adaugă produs
+            </button>
           </div>
         </div>
         <p id="stockStatus" class="status-message" role="status"></p>
@@ -75,6 +78,30 @@
           No products yet. Products appear here after they are added to the catalog.
         </p>
         <p id="stockNoResults" class="status-message" hidden>No products match your search.</p>
+
+        <!-- Add product form (US-08): manager-only backend endpoint POST /api/products -->
+        <div id="addProductForm" class="add-product-form" hidden>
+          <h3 class="section-title" style="margin-top: 16px; margin-bottom: 12px; font-size: 16px;">Adaugă produs nou</h3>
+          <form id="addProductFormElement" class="add-product-form-inner">
+            <div class="form-row">
+              <label for="addProductName">Nume produs</label>
+              <input id="addProductName" type="text" placeholder="Ex. Cablu HDMI 2m" required aria-label="Product name" />
+            </div>
+            <div class="form-row">
+              <label for="addProductPrice">Preț (RON)</label>
+              <input id="addProductPrice" type="number" step="0.01" min="0" placeholder="0.00" required aria-label="Product price in RON" />
+            </div>
+            <div class="form-row">
+              <label for="addProductStock">Cantitate inițială</label>
+              <input id="addProductStock" type="number" min="0" placeholder="0" required aria-label="Initial stock quantity" />
+            </div>
+            <div class="form-actions">
+              <button id="addProductCancelBtn" type="button" class="nav-btn">Anulează</button>
+              <button id="addProductSubmitBtn" type="submit" class="nav-btn" style="background: var(--accent); border-color: var(--accent);">Adaugă</button>
+            </div>
+            <p id="addProductStatus" class="status-message" role="status"></p>
+          </form>
+        </div>
       </section>
     </div>
     <script type="module" src="/src/dashboard.ts"></script>

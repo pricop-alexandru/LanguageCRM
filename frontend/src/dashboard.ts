@@ -154,3 +154,94 @@ stockRefreshButton.addEventListener("click", () => {
   void loadStock();
 });
 void loadStock();
+
+const addProductButton = document.getElementById("addProductBtn") as HTMLButtonElement;
+const addProductForm = document.getElementById("addProductForm") as HTMLDivElement;
+const addProductFormElement = document.getElementById(
+  "addProductFormElement"
+) as HTMLFormElement;
+const addProductCancelButton = document.getElementById(
+  "addProductCancelBtn"
+) as HTMLButtonElement;
+const addProductStatus = document.getElementById(
+  "addProductStatus"
+) as HTMLParagraphElement;
+const addProductName = document.getElementById("addProductName") as HTMLInputElement;
+const addProductPrice = document.getElementById(
+  "addProductPrice"
+) as HTMLInputElement;
+const addProductStock = document.getElementById(
+  "addProductStock"
+) as HTMLInputElement;
+
+function showAddProductForm(show: boolean): void {
+  addProductForm.hidden = !show;
+  if (!show) {
+    addProductStatus.textContent = "";
+    addProductStatus.className = "status-message";
+    addProductFormElement.reset();
+  }
+}
+
+addProductButton.addEventListener("click", () => {
+  showAddProductForm(true);
+});
+
+addProductCancelButton.addEventListener("click", () => {
+  showAddProductForm(false);
+});
+
+async function addProductSubmit(event: Event): Promise<void> {
+  event.preventDefault();
+
+  addProductStatus.textContent = "Adăugare produs...";
+  addProductStatus.className = "status-message";
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/products`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getAuthHeaders(),
+      },
+      body: JSON.stringify({
+        name: addProductName.value.trim(),
+        price: parseFloat(addProductPrice.value),
+        stock_quantity: parseInt(addProductStock.value, 10),
+      }),
+    });
+
+    if (response.status === 401 || response.status === 403) {
+      addProductStatus.textContent =
+        "Acces manager necesar. Schimbați în rolul Manager în chat (de ex. \"Sunt manager\") și introduceți codul de 6 cifre, apoi încercați din nou.";
+      addProductStatus.className = "status-message status-error";
+      return;
+    }
+    if (!response.ok) {
+      let detail = "";
+      try {
+        detail = (await response.json()).detail ?? "";
+      } catch {
+        // Ignore malformed error bodies.
+      }
+      throw new Error(detail || `Serverul a răspuns cu statusul ${response.status}`);
+    }
+
+    const created = (await response.json()) as ProductSummary;
+    products.push(created);
+    products.sort((a, b) => a.name.localeCompare(b.name));
+    renderStock();
+    addProductStatus.textContent = `Produsul „${created.name}” a fost adăugat.`;
+    addProductStatus.className = "status-message status-success";
+    addProductName.value = "";
+    addProductPrice.value = "";
+    addProductStock.value = "";
+    setTimeout(() => showAddProductForm(false), 1500);
+  } catch (error) {
+    addProductStatus.textContent =
+      error instanceof Error ? error.message : "Nu s-a putut adăuga produsul.";
+    addProductStatus.className = "status-message status-error";
+  }
+}
+
+addProductFormElement.addEventListener("submit", addProductSubmit);
