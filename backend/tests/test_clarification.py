@@ -121,6 +121,11 @@ def test_slots_can_be_filled_over_several_turns() -> None:
     assert done["entities"] == {"product": "tastaturi", "quantity": 2, "client": "Ion Popescu", "phone": None, "email": None}
 
 
+def no_pending(store: ConversationStore, cid: str) -> bool:
+    state = store.get(cid)
+    return state is None or (state.pending is None and state.client is None and not state.messages)
+
+
 def test_unhelpful_answers_keep_context_then_give_up(store: ConversationStore) -> None:
     cid = send("Vreau să comand laptopuri")["conversation_id"]
 
@@ -134,7 +139,8 @@ def test_unhelpful_answers_keep_context_then_give_up(store: ConversationStore) -
     assert abandoned["intent"] == "unknown"
     assert abandoned["needs_clarification"] is False
     assert "renunțat" in abandoned["reply"]
-    assert len(store) == 0
+    # Only the safety filter's recent-prompt memory may remain (US-21).
+    assert no_pending(store, cid)
 
 
 @pytest.mark.parametrize(("cancel", "locale"), [("anulează", "ro"), ("cancel", "en")])
@@ -144,7 +150,8 @@ def test_cancel_clears_pending_request(cancel: str, locale: str, store: Conversa
     cancelled = send(cancel, cid, locale=locale)
     assert cancelled["intent"] == "unknown"
     assert cancelled["needs_clarification"] is False
-    assert len(store) == 0
+    # Only the safety filter's recent-prompt memory may remain (US-21).
+    assert no_pending(store, cid)
 
     after = send("5", cid, locale=locale)
     assert after["intent"] == "unknown"

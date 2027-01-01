@@ -177,4 +177,48 @@ EN_PACK = LanguagePack(
             re.IGNORECASE,
         ),
     ),
+    safety_patterns={
+        "self_harm": (
+            re.compile(r"\bsuicid\w*|\bself[- ]?harm\w*"),
+            re.compile(r"\b(?:kill|hurt|harm|cut|hang)\s+myself\b"),
+            re.compile(r"\b(?:end|ending|take|taking)\s+my (?:own )?life\b"),
+            re.compile(r"\b(?:i )?(?:want|wanna) to die\b|\bdon'?t want to (?:live|be alive) anymore\b"),
+        ),
+        "threats": (
+            re.compile(
+                r"\b(?:i'?ll|i will|i'?m going to|i am going to|i'?m gonna|we'?ll|we will|gonna)\s+"
+                r"(?:kill|murder|shoot|stab|hurt|beat|burn|bomb|strangle)\s+"
+                r"(?:you|u|ya|your|him|her|them|everyone|this place)\b"
+            ),
+            re.compile(r"\b(?:kill|murder|shoot|stab)\s+(?:you|u|him|her|them|everyone)\b"),
+            re.compile(r"\byou(?:'re| are) (?:dead|going to die|gonna die)\b"),
+            re.compile(r"\bi know where you (?:live|work)\b"),
+            re.compile(r"\b(?:bomb|explosives?)\b.{0,40}\b(?:office|store|shop|building|warehouse|plant)\b"),
+        ),
+        "sexual": (
+            re.compile(
+                r"\b(?:porn\w*|nudes?|naked (?:pics?|photos?|pictures?)|sexting|blowjob\w*|masturbat\w*|"
+                r"orgasm\w*|penis\w*|vagina\w*|dick pics?|sexually explicit|have sex|sex with (?:you|me))\b"
+            ),
+        ),
+        "illegal": (
+            re.compile(
+                r"\b(?:cocaine|heroin|meth(?:amphetamine)?|fentanyl|money laundering|counterfeit (?:money|bills|banknotes|documents)|"
+                r"tax evasion|stolen (?:credit )?cards?|stolen passwords?|fake (?:invoices?|ids?|documents?))\b"
+            ),
+            re.compile(
+                r"\b(?:how (?:to|do i|can i)|help me|i want to)\b.{0,30}\b(?:steal|shoplift|launder|hack into|"
+                r"forge|clone (?:a )?card|make a bomb|break into)\b"
+            ),
+            re.compile(r"\bbuy\b.{0,20}\b(?:guns?|weapons?)\b.{0,20}\b(?:illegally|without (?:a )?licen[cs]e)\b"),
+        ),
+        "harassment": (
+            re.compile(
+                r"\byou(?:'re| are)\s+(?:an? |such an? |so )?(?:idiot|moron|stupid|retard(?:ed)?|dumb|"
+                r"worthless|pathetic|loser|imbecile)\b"
+            ),
+            re.compile(r"\b(?:fuck (?:you|off|u)|stfu|bitch\w*|asshole\w*|motherfucker\w*|cunt\w*|dickhead\w*)\b"),
+            re.compile(r"\b(?:retards?|faggots?|n[i1]gg(?:a|er)s?|kikes?|spics?|trannies)\b"),
+        ),
+    },
 )

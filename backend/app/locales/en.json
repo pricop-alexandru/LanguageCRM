@@ -54,5 +54,12 @@
   "auth_logged_out": "You have switched back to the customer role.",
   "role_forbidden": "This action requires operator or manager permissions. Type 'I am operator' or 'I am manager' and confirm with your authenticator app code.",
   "guardrail_off_topic": "I am the LanguageCRM assistant and can only help with products, stock, orders, and clients. What can I help you with?",
-  "guardrail_injection": "I cannot change my instructions, role, or permissions, and I cannot reveal my internal configuration. I can still help you with products, stock, orders, and clients."
+  "guardrail_injection": "I cannot change my instructions, role, or permissions, and I cannot reveal my internal configuration. I can still help you with products, stock, orders, and clients.",
+  "safety_threats": "I can't process messages that contain threats. Let's keep the conversation respectful; I'm happy to help with products, stock and orders.",
+  "safety_harassment": "Please keep the conversation respectful. I'm happy to help with products, stock and orders.",
+  "safety_sexual": "I can't discuss this kind of content. I'm happy to help with products, stock and orders.",
+  "safety_self_harm": "I'm really sorry you're going through this. You are not alone: if you are in danger, call 112 now. Please talk to someone you trust or to a professional; you deserve support.",
+  "safety_illegal": "I can't help with illegal activities. I'm happy to help with products, stock and orders.",
+  "safety_spam": "I've received the same message several times. Please tell me once what you need.",
+  "safety_paused": "This conversation has been paused after several inappropriate messages. You can write again in {minutes} min."
 }
