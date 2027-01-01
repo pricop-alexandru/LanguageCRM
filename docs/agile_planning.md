@@ -26,7 +26,7 @@ Estimările folosesc scala Fibonacci: **1, 2, 3, 5, 8, 13** story points.
 
 - **US-01 = 5 story points** și **US-02 = 8 story points**, stabilite prin Planning Poker.
 - Celelalte povești sunt estimate relativ la acestea, în funcție de complexitate, incertitudine și dependențe.
-- **Total backlog: 94 story points** (fără US-19, US-20 și US-21, care urmează să fie estimate prin Planning Poker).
+- **Total backlog: 102 story points** (fără US-19 și US-20, care urmează să fie estimate prin Planning Poker).
 
 Prioritățile sunt exprimate prin etichetele `p/high`, `p/medium` și `p/low`:
 
@@ -62,8 +62,8 @@ Prioritățile sunt exprimate prin etichetele `p/high`, `p/medium` și `p/low`:
 | US-18 | PBI-18 | Localizare/internaționalizare | Chatbot & Limbaj Natural | Medie | 3 |
 | US-19 | PBI-19 | Autentificare și control al accesului pe roluri (RBAC) | Chatbot & Limbaj Natural | Medie | — |
 | US-20 | PBI-20 | Guardrails pentru agentul LLM: date personale, prompt injection și răspunsuri ancorate în date | Chatbot & Limbaj Natural | Mare | — |
-| US-21 | PBI-21 | Filtru de siguranță pentru mesajele dăunătoare | Chatbot & Limbaj Natural | Medie | — |
-| | | **Total (povești estimate)** | | | **94** |
+| US-21 | PBI-21 | Filtru de siguranță pentru mesajele dăunătoare | Chatbot & Limbaj Natural | Medie | 8 |
+| | | **Total (povești estimate)** | | | **102** |
 
 „—” = de estimat prin Planning Poker.
 
@@ -223,19 +223,22 @@ Prioritățile sunt exprimate prin etichetele `p/high`, `p/medium` și `p/low`:
 
 **Modul:** Chatbot & Limbaj Natural  
 **Prioritate:** Medie (`p/medium`)  
-**Estimare:** de estimat (Planning Poker)
+**Estimare:** 8 story points
 
 **User story:** Ca administrator al platformei, vreau ca mesajele dăunătoare ale utilizatorilor să fie detectate și blocate înainte de a fi procesate, astfel încât chatbotul să nu genereze conținut periculos și să nu execute acțiuni în urma lor.
 
 **Criterii de acceptare:**
 
-- [ ] Fiecare mesaj trece printr-un filtru de siguranță înainte de parser, agentul LLM sau orice tool.
-- [ ] Categorii detectate: amenințări și violență, hărțuire și discurs instigator la ură, conținut sexual explicit, autovătămare, solicitări de activități ilegale, spam/abuz.
-- [ ] Filtrul are o componentă deterministă (reguli în română și engleză) care funcționează și fără cheie OpenRouter; opțional, se folosește și un model de moderare.
-- [ ] Mesajele blocate primesc un răspuns politicos, localizat, nu sunt trimise către LLM, nu modifică baza de date și nu sunt păstrate în istoricul conversației.
-- [ ] Pentru autovătămare, răspunsul este empatic și indică o sursă de ajutor (ex. 112).
-- [ ] Jurnalizarea păstrează doar categoria, fără textul mesajului sau date personale.
-- [ ] Mesajele uzuale de business (comenzi, interogări de stoc) nu sunt blocate din greșeală.
+- [ ] Fiecare mesaj trimis la `POST /api/command` trece printr-un filtru de siguranță **înainte** de parser, agentul LLM sau orice tool.
+- [ ] Categorii detectate: amenințări și violență, hărțuire și discurs instigator la ură, conținut sexual explicit, autovătămare, solicitări de activități ilegale, spam/abuz (ex. același mesaj repetat).
+- [ ] Filtrul are o componentă deterministă (reguli RO/EN în `app/nlp/lang/`) care rulează prima; dacă ea blochează mesajul, Claude nu mai este apelat. Când `ANTHROPIC_API_KEY` este configurată, Claude (`claude-opus-5-5`, configurabil prin `ANTHROPIC_MODERATION_MODEL`) clasifică restul mesajelor, cu telefonul și emailul mascate; la timeout (5 s) sau eroare rămâne verdictul regulilor.
+- [ ] Mesajele blocate primesc un răspuns politicos, localizat (`locales/ro.json`, `locales/en.json`), nu sunt trimise către LLM, nu modifică baza de date și nu sunt păstrate în istoricul conversației.
+- [ ] Pentru autovătămare, răspunsul este empatic și indică o sursă de ajutor (ex. 112), nu un refuz sec.
+- [ ] Răspunsul API semnalează blocarea (`intent: "blocked"` și `safety_category`), pentru a putea fi afișată în UI.
+- [ ] Jurnalizarea păstrează doar categoria și momentul, fără textul mesajului sau date personale.
+- [ ] Fără fals pozitive pe mesajele uzuale de business: teste cu comenzi și interogări de stoc pentru cele 50 de produse demo, iar suita existentă trece.
+- [ ] Teste `pytest` pentru fiecare categorie, în RO și EN, inclusiv variante fără diacritice și cu majuscule.
+- [ ] 3 mesaje blocate în aceeași conversație în 10 minute duc la o pauză de 5 minute, cu un mesaj localizat.
 
 **Referințe:** CNF-03
 

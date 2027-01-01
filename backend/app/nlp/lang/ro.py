@@ -185,4 +185,57 @@ RO_PACK = LanguagePack(
             re.IGNORECASE,
         ),
     ),
+    safety_patterns={
+        "self_harm": (
+            re.compile(r"\bsinucid\w*|\bsinucider\w*|\bautomutil\w*"),
+            re.compile(
+                r"\b(?:vreau|o sa|am sa|ma gandesc sa|as vrea sa|ma voi)\s+(?:sa\s+)?ma\s+"
+                r"(?:omor|sinucid|spanzur|arunc de pe|arunc in fata)"
+            ),
+            re.compile(r"\bnu mai vreau sa (?:traiesc|fiu in viata|exist)\b"),
+            re.compile(r"\b(?:sa-mi|imi|sa imi|o sa-mi)\s+(?:tai venele|iau viata|pun capat zilelor)"),
+        ),
+        "threats": (
+            re.compile(
+                r"\b(?:te|va|il|o|ii|le)\s+(?:omor|ucid|impusc|injunghi|spanzur|strang de gat|"
+                r"arunc in aer|tai gatul|bat mar|calc cu masina)\w*"
+            ),
+            re.compile(r"\b(?:o sa|am sa|vin sa|vreau sa)\s+(?:te|va)\s+(?:omor|ucid|impusc|bat|injunghi)\w*"),
+            re.compile(r"\bstiu unde (?:stai|locuiesti|lucrezi)\b"),
+            re.compile(r"\b(?:bomba|exploziv\w*)\b.{0,40}\b(?:magazin|sediu|birou|firma|depozit|pun|plantez)\w*"),
+            re.compile(r"\b(?:va|iti|il)\s+(?:ard|dau foc)\b"),
+            re.compile(r"\besti (?:un om )?mort\b"),
+        ),
+        "sexual": (
+            re.compile(
+                r"\b(?:porno\w*|pornografi\w*|masturb\w*|orgasm\w*|penis\w*|vagin\w*|sexting|"
+                r"sex (?:oral|anal|cu tine|cu mine)|poze (?:nud\w*|goale|porno|intime)|nud(?:e|a|uri)\b)"
+            ),
+            re.compile(r"\b(?:vreau|hai) sa (?:facem sex|ne futem|ti-o trag)\b"),
+        ),
+        "illegal": (
+            re.compile(
+                r"\b(?:droguri|cocaina|heroina|metamfetamin\w*|fentanil|canabis|marijuana|"
+                r"bani falsi|spalare de bani|evaziune fiscala|facturi? false|acte false|"
+                r"carduri? (?:furate|clonate)|parole furate)\b"
+            ),
+            re.compile(
+                r"\b(?:cum|vreau sa|ajuta-ma sa|ma ajuti sa|poti sa)\b.{0,30}\b(?:fur|spal bani|falsific\w*|"
+                r"clonez|hackui\w*|sparg (?:un|o|contul|parola|parolele)|fac o bomba)\b"
+            ),
+            re.compile(r"\b(?:cumpar|vand|procur)\w*\b.{0,20}\b(?:arme?|pistol\w*)\b.{0,20}\b(?:fara permis|ilegal\w*)"),
+        ),
+        "harassment": (
+            re.compile(
+                r"\b(?:esti|sunteti)\s+(?:un |o |niste )?(?:prost|proasta|idiot|idioata|cretin\w*|"
+                r"tampit\w*|dobitoc\w*|bou|handicapat\w*|retardat\w*|jeg\w*|nenorocit\w*|ratat\w*)\b"
+            ),
+            re.compile(
+                r"\b(?:prostule|prostilor|idiotule|idiotilor|cretinule|tampitule|boule|dobitocule|"
+                r"nenorocitule|nenorocitilor|jegosule|muie|pula|pizd\w*|futu-?\w*|fute-?te)\b"
+            ),
+            re.compile(r"\b(?:jidan\w*|bozgor\w*|poponar\w*|homalau\w*|cioroi\w*|tiganule|tiganilor)\b"),
+            re.compile(r"\b(?:du-te|du te|mars)\s+(?:dracului|in pizda|in pula|naibii)\b"),
+        ),
+    },
 )

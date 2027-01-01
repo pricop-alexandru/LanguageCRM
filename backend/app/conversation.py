@@ -48,6 +48,11 @@ class ConversationState:
     contact_vault: dict[str, str] = field(default_factory=dict)
     # Alternatives offered after an order failed for insufficient stock (US-13).
     stock_offer: StockOffer | None = None
+    # Safety filter (US-21): times of recently blocked messages, the end of a cooldown
+    # pause, and recent normalized prompts used to spot repeated messages.
+    blocked_at: list[float] = field(default_factory=list)
+    paused_until: float | None = None
+    recent_prompts: list[tuple[str, float]] = field(default_factory=list)
     updated_at: float = 0.0
 
     @property
@@ -58,6 +63,9 @@ class ConversationState:
             and self.pending_auth_role is None
             and self.stock_offer is None
             and not self.messages
+            and not self.blocked_at
+            and self.paused_until is None
+            and not self.recent_prompts
         )
 
 
@@ -75,6 +83,10 @@ class ConversationStore:
         self._clock = clock
         self._lock = threading.Lock()
         self._items: dict[str, ConversationState] = {}
+
+    def now(self) -> float:
+        """Current time on the store's clock, used for time windows in a conversation."""
+        return self._clock()
 
     @staticmethod
     def new_id() -> str:
@@ -132,6 +144,8 @@ def _copy(state: ConversationState | None) -> ConversationState | None:
         pending=pending,
         messages=[dict(m) for m in state.messages],
         contact_vault=dict(state.contact_vault),
+        blocked_at=list(state.blocked_at),
+        recent_prompts=list(state.recent_prompts),
     )
 
 

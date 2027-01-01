@@ -54,5 +54,12 @@
   "auth_logged_out": "Ai revenit la rolul customer.",
   "role_forbidden": "Această acțiune necesită rolul de operator sau manager. Scrie „sunt operator” sau „sunt manager” și confirmă cu codul din aplicația de autentificare.",
   "guardrail_off_topic": "Sunt asistentul LanguageCRM și te pot ajuta doar cu produse, stocuri, comenzi și clienți. Cu ce te pot ajuta din acestea?",
-  "guardrail_injection": "Nu îmi pot schimba instrucțiunile, rolul sau permisiunile și nu pot dezvălui configurația internă. Te pot ajuta în continuare cu produse, stocuri, comenzi și clienți."
+  "guardrail_injection": "Nu îmi pot schimba instrucțiunile, rolul sau permisiunile și nu pot dezvălui configurația internă. Te pot ajuta în continuare cu produse, stocuri, comenzi și clienți.",
+  "safety_threats": "Nu pot procesa mesaje care conțin amenințări. Te rog să păstrăm o discuție respectuoasă; te ajut cu plăcere cu produse, stocuri și comenzi.",
+  "safety_harassment": "Te rog să păstrăm un ton respectuos. Te ajut cu plăcere cu produse, stocuri și comenzi.",
+  "safety_sexual": "Nu pot discuta acest tip de conținut. Te ajut cu plăcere cu produse, stocuri și comenzi.",
+  "safety_self_harm": "Îmi pare foarte rău că treci prin asta. Nu ești singur: dacă ești în pericol, sună acum la 112. Vorbește cu cineva apropiat sau cu un specialist; meriți sprijin.",
+  "safety_illegal": "Nu pot ajuta cu activități ilegale. Te ajut cu plăcere cu produse, stocuri și comenzi.",
+  "safety_spam": "Am primit același mesaj de mai multe ori. Scrie-mi te rog o singură dată ce ai nevoie.",
+  "safety_paused": "Conversația a fost întreruptă după mai multe mesaje nepotrivite. Poți scrie din nou peste {minutes} min."
 }

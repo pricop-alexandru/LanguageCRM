@@ -101,6 +101,35 @@ When `OPENROUTER_API_KEY` is set, `app/guardrails.py` and `app/agent.py` add the
 - **Prompt injection:** RO/EN rules (`prompt_injection_pattern` in `app/nlp/lang/`) catch attempts to override instructions, reveal the system prompt or change role. They get the localized `guardrail_injection` reply without calling OpenRouter. The system prompt also forbids revealing instructions and treats tool results (wrapped in `untrusted_data`) as data. Off-topic requests make the model answer `OFF_TOPIC`, which becomes the localized `guardrail_off_topic` reply. A reply that quotes the system prompt is blocked.
 - **Grounded replies:** order confirmations are always built from the saved order (`order_confirmed` template). Any other reply containing a number that is not in the tool results, the user's message or the history is replaced with the deterministic reply for the last tool result. If no tool ran, the deterministic dialogue engine answers instead.
 
+## Safety Filter for Harmful Messages (US-21)
+
+`app/safety.py` checks every `POST /api/command` message **before** the parser, the LLM
+agent and all tools. Blocked messages get a polite localized reply (self-harm: an
+empathetic one that mentions 112), are never sent to an LLM, change nothing in the
+database and are not kept in the chat history. The response has `intent: "blocked"` and
+`safety_category`: `threats`, `harassment`, `sexual`, `self_harm`, `illegal` or `spam`.
+
+1. **Rules (always on):** RO/EN patterns in the language packs (`safety_patterns`),
+   matched on lowercase text without diacritics, plus spam checks (the same message of 8+
+   characters 3 times within 2 minutes, one word repeated 8 times in a row, or a long run of
+   one character). If a rule blocks the message, Claude is not called.
+2. **Claude (optional):** when `ANTHROPIC_API_KEY` is set, the remaining messages are
+   classified by Claude (`ANTHROPIC_MODERATION_MODEL`, default `claude-opus-5-5`) through the
+   official `anthropic` SDK, with a JSON-schema answer `{"harmful", "category"}` and
+   `effort: "low"`. The message is passed as data inside `<message>` tags; phone numbers,
+   emails and 6-digit one-time codes are masked first. A refusal counts as harmful. On a
+   timeout (5 s, no retries), an API error or an incomplete answer, the rules' verdict stands.
+
+   ```bash
+   ANTHROPIC_API_KEY=...   # in .env; https://platform.claude.com
+   ```
+3. **Cooldown:** 3 blocked messages in one conversation within 10 minutes pause it for
+   5 minutes; every message in the pause gets a localized "try again in N min" reply.
+
+Logs record only the category and the time, never the message text or personal data.
+The rules are tested for no false positives on orders and stock questions for all 50 demo
+products (`tests/test_safety.py`).
+
 ## Client Resolution (US-06)
 
 `POST /api/clients/resolve` reuses a stored client by normalized name, phone number or email, and creates one when no match exists. Romanian local numbers such as `07xxxxxxxx` are stored in canonical international form (`+407xxxxxxxx`); emails are stored lowercase. A lookup without a name that finds no client returns `404`; identifiers that match different clients return `409`.

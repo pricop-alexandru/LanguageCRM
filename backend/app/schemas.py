@@ -12,6 +12,7 @@ IntentType = Literal[
     "list_products",
     "add_client",
     "order_history",
+    "blocked",
     "greeting",
     "auth",
     "unknown",
@@ -157,6 +158,10 @@ class OrderRecord(BaseModel):
     created_at: datetime | None = None
 
 
+# Harmful-message categories of the safety filter (US-21).
+SafetyCategory = Literal["threats", "harassment", "sexual", "self_harm", "illegal", "spam"]
+
+
 class CommandResponse(BaseModel):
     received_prompt: str
     intent: IntentType
@@ -183,6 +188,10 @@ class CommandResponse(BaseModel):
         default=None, description="The stored order, set when an order is placed"
     )
     role: Role = Field(default="customer", description="Active role for this response")
+    safety_category: SafetyCategory | None = Field(
+        default=None,
+        description="Why the safety filter blocked the message (intent 'blocked'); null while paused",
+    )
     auth_token: str | None = Field(
         default=None,
         description="Signed bearer token when role changes; empty string clears stored token",

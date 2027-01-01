@@ -43,6 +43,7 @@ from app.order_service import (
     ProductNotFoundError,
     place_order,
 )
+from app.safety import SafetyVerdict, check_message
 from app.stock_offer import build_stock_offer, choose_from_offer
 from app.schemas import (
     ClientRecord,
@@ -806,6 +807,19 @@ def _with_recommendations(
     return response
 
 
+def _blocked_response(
+    prompt: str, verdict: SafetyVerdict, locale: str, role: Role
+) -> CommandResponse:
+    """Polite reply to a message refused by the safety filter (US-21)."""
+    replies = get_messages(locale)
+    parts = [replies[f"safety_{verdict.category}"]] if verdict.category else []
+    if verdict.paused:
+        parts.append(replies["safety_paused"].format(minutes=verdict.minutes_left))
+    response = _response(prompt, "blocked", ExtractedEntities(), " ".join(parts), role=role)
+    response.safety_category = verdict.category
+    return response
+
+
 def handle_turn(
     prompt: str,
     locale: str | None,
@@ -823,6 +837,15 @@ def handle_turn(
     else:
         resolved_locale = detect_locale(prompt, fallback=state.locale or DEFAULT_LOCALE)
     state.locale = resolved_locale
+
+    # The safety filter runs before the parser, the agent and every tool. Blocked
+    # messages are not added to the history and change nothing in the database.
+    verdict = check_message(prompt, state, store.now())
+    if verdict is not None:
+        blocked = _blocked_response(prompt, verdict, resolved_locale, role)
+        store.save(conversation_id, state)
+        blocked.conversation_id = conversation_id
+        return blocked
 
     auth_response = _handle_conversational_auth(prompt, state, role, resolved_locale)
     if auth_response is not None:

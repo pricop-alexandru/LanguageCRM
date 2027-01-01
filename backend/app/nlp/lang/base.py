@@ -47,3 +47,6 @@ class LanguagePack:
     # Client order history (US-15): staff questions such as "Ce a comandat Ion Popescu?",
     # matched on diacritic-free text; the ``client`` group holds the client's name.
     order_history_patterns: tuple[re.Pattern[str], ...]
+    # Safety filter (US-21): harmful-content rules per category, matched
+    # case-insensitively on lowercase, diacritic-free text.
+    safety_patterns: dict[str, tuple[re.Pattern[str], ...]]

@@ -12,6 +12,12 @@ from app.main import app
 
 
 @pytest.fixture(autouse=True)
+def no_claude_moderation(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the safety filter offline: only its rules run unless a test opts in (US-21)."""
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def test_sessionmaker() -> Iterator[sessionmaker[Session]]:
     """Point every request at a fresh in-memory SQLite database, never the real crm.db."""
     engine = create_engine(
