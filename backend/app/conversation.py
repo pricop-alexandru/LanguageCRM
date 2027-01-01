@@ -14,6 +14,7 @@ from typing import Any, Literal
 import uuid
 
 from app.schemas import ExtractedEntities, ParserSource
+from app.stock_offer import StockOffer
 
 PendingIntent = Literal["order", "stock_query", "add_client"]
 
@@ -45,6 +46,8 @@ class ConversationState:
     messages: list[dict[str, Any]] = field(default_factory=list)
     # Contact placeholders ("[phone_1]") and the real values they stand for (US-20).
     contact_vault: dict[str, str] = field(default_factory=dict)
+    # Alternatives offered after an order failed for insufficient stock (US-13).
+    stock_offer: StockOffer | None = None
     updated_at: float = 0.0
 
     @property
@@ -53,6 +56,7 @@ class ConversationState:
             self.client is None
             and self.pending is None
             and self.pending_auth_role is None
+            and self.stock_offer is None
             and not self.messages
         )
 

@@ -37,6 +37,7 @@ from app.order_service import (
     ProductNotFoundError,
     place_order,
 )
+from app.stock_offer import build_stock_offer
 from app.schemas import (
     ClientRecord,
     ClientResolutionResponse,
@@ -260,6 +261,8 @@ class ToolResult:
     client: ClientResolutionResponse | None = None
     reply: str | None = None
     forbidden: bool = False
+    # True when the reply offers alternatives for insufficient stock (US-13).
+    offer: bool = False
 
 
 def _execute_tool(
@@ -360,6 +363,8 @@ def _place_order_tool(
             reply=replies["order_product_not_found"].format(product=exc.product_name),
         )
     except InsufficientStockError as exc:
+        offer, reply = build_stock_offer(db, exc, args.client_name, args.phone, args.email, locale)
+        state.stock_offer = offer
         return ToolResult(
             {
                 "ok": False,
@@ -367,12 +372,16 @@ def _place_order_tool(
                 "product_name": exc.product_name,
                 "requested": exc.requested,
                 "available": exc.available,
+                "alternatives": list(offer.alternatives) if offer else [],
+                "detail": (
+                    "The order was not placed. The user was offered the available quantity "
+                    "and the alternatives; do not place another order in this turn."
+                ),
             },
             "order",
             entities,
-            reply=replies["order_insufficient_stock"].format(
-                product=exc.product_name, requested=exc.requested, available=exc.available
-            ),
+            reply=reply,
+            offer=offer is not None,
         )
     except ClientIdentityConflictError:
         return ToolResult(
@@ -396,6 +405,7 @@ def _place_order_tool(
     order = result.order
     stored_client = result.client
     state.client = stored_client.name
+    state.stock_offer = None
     order_record = OrderRecord(
         id=order.id,
         client_id=order.client_id,
@@ -669,6 +679,10 @@ def _grounded_reply(
         return placed[-1].reply
     if any(result.forbidden for result in results):
         return replies["role_forbidden"]
+    offered = [result for result in results if result.offer]
+    if offered:
+        # The offer text must match what the server will accept on the next turn.
+        return offered[-1].reply
     if not model_reply:
         return None
     if _is_off_topic(model_reply):

@@ -97,9 +97,11 @@ def add_product(
     db: Session = Depends(get_db),
     _: Role = Depends(require_roles("manager")),
 ) -> ProductRecord:
-    """Add a new product with its initial stock (US-08)."""
+    """Add a new product with its initial stock (US-08) and category (US-13)."""
     try:
-        product = create_product(db, data.name, data.price, data.stock_quantity)
+        product = create_product(
+            db, data.name, data.price, data.stock_quantity, data.category
+        )
     except DuplicateProductError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return ProductRecord.model_validate(product)

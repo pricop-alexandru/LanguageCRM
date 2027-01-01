@@ -18,6 +18,9 @@ from sqlalchemy.orm import Session, declarative_base, sessionmaker, validates
 
 from app.identity import normalize_name
 
+# Category given to products that have none, e.g. rows created before US-13.
+DEFAULT_PRODUCT_CATEGORY = "Altele"
+
 # Automatically creates the local crm.db file in the container/folder
 SQLALCHEMY_DATABASE_URL = "sqlite:///./crm.db"
 
@@ -74,6 +77,8 @@ class Product(Base):
     stock_quantity = Column(Integer, nullable=False, default=0)
     # Unit price in RON.
     price = Column(Float, nullable=False, default=0.0)
+    # Products in the same category are offered as alternatives when stock runs out (US-13).
+    category = Column(String, nullable=False, default=DEFAULT_PRODUCT_CATEGORY)
 
     @validates("name")
     def normalize_product_name(self, _key: str, value: str) -> str:
@@ -104,6 +109,8 @@ def init_db():
                 connection.execute(
                     text("ALTER TABLE products ADD COLUMN price FLOAT NOT NULL DEFAULT 0")
                 )
+        if "category" not in columns:
+            _add_product_categories()
 
     if inspector.has_table("orders"):
         columns = {column["name"] for column in inspector.get_columns("orders")}
@@ -139,6 +146,34 @@ def init_db():
                 text("UPDATE clients SET normalized_name = :name WHERE id = :id"),
                 {"name": normalized_name, "id": client_id},
             )
+
+
+def _add_product_categories() -> None:
+    """Add the category column (US-13), filled from the demo catalog by product name.
+
+    Products that are not in the demo catalog get the default category.
+    """
+    # Imported here because the inventory service itself imports this module.
+    from app.inventory_service import load_demo_products
+
+    categories = {
+        normalize_name(item["name"]): item["category"] for item in load_demo_products()
+    }
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "ALTER TABLE products ADD COLUMN category VARCHAR NOT NULL "
+                f"DEFAULT '{DEFAULT_PRODUCT_CATEGORY}'"
+            )
+        )
+        rows = connection.execute(text("SELECT id, normalized_name FROM products")).fetchall()
+        for product_id, normalized_name in rows:
+            category = categories.get(normalized_name)
+            if category is not None:
+                connection.execute(
+                    text("UPDATE products SET category = :category WHERE id = :id"),
+                    {"category": category, "id": product_id},
+                )
 
 
 def get_db() -> Generator[Session, None, None]:

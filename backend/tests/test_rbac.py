@@ -73,7 +73,7 @@ def test_unauthenticated_protected_endpoints_return_401() -> None:
     assert (
         client.post(
             "/api/products",
-            json={"name": "Monitor", "price": 800, "stock_quantity": 5},
+            json={"name": "Monitor", "price": 800, "stock_quantity": 5, "category": "Monitoare"},
         ).status_code
         == 401
     )
@@ -135,7 +135,7 @@ def test_two_turn_conversational_manager_totp_elevation() -> None:
     assert (
         client.post(
             "/api/products",
-            json={"name": "Monitor 24", "price": 800, "stock_quantity": 5},
+            json={"name": "Monitor 24", "price": 800, "stock_quantity": 5, "category": "Monitoare"},
             headers=headers,
         ).status_code
         == 201
@@ -170,7 +170,7 @@ def test_one_turn_operator_totp_elevation_and_permissions() -> None:
     assert (
         client.post(
             "/api/products",
-            json={"name": "Monitor", "price": 800, "stock_quantity": 5},
+            json={"name": "Monitor", "price": 800, "stock_quantity": 5, "category": "Monitoare"},
             headers=headers,
         ).status_code
         == 403

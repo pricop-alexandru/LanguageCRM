@@ -23,6 +23,7 @@ export interface ClientSummary {
 export interface ProductSummary {
   id: number;
   name: string;
+  category: string;
   price: number;
   stock_quantity: number;
   critical_threshold: number;
