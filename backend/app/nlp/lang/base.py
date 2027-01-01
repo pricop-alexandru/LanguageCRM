@@ -44,3 +44,6 @@ class LanguagePack:
     # e.g. "da" or "ok, 5", and filler words allowed around the quantity in such a reply.
     offer_accept_pattern: re.Pattern[str]
     offer_filler_pattern: re.Pattern[str]
+    # Client order history (US-15): staff questions such as "Ce a comandat Ion Popescu?",
+    # matched on diacritic-free text; the ``client`` group holds the client's name.
+    order_history_patterns: tuple[re.Pattern[str], ...]

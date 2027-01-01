@@ -161,4 +161,20 @@ EN_PACK = LanguagePack(
         r"\b(?:please|then|order|place|it|them|just|only|the|available|ones|thanks|thank\s+you|go\s+ahead)\b",
         re.IGNORECASE,
     ),
+    order_history_patterns=(
+        re.compile(
+            r"\bwhat\s+(?:did|has)\s+(?:client\s+|customer\s+)?(?P<client>[^?.!,]+?)\s+"
+            r"(?:order(?:ed)?|buy|bought|purchase(?:d)?)\b(?:\s+(?:before|so\s+far))?\s*[?.!]*$",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"\border\s+history\s+(?:of|for)\s+(?:client\s+|customer\s+)?(?P<client>[^?.!,]+?)\s*[?.!]*$",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"\b(?:orders|purchases)\s+(?:of|for|by|from|placed\s+by)\s+(?:client\s+|customer\s+)?"
+            r"(?P<client>[^?.!,]+?)\s*[?.!]*$",
+            re.IGNORECASE,
+        ),
+    ),
 )

@@ -23,6 +23,7 @@ from app.guardrails import ContactVault, redact_for_role
 from app.auth import StaffRole, issue_role_token, verify_totp
 from app.client_service import ClientIdentityConflictError, resolve_or_create_client
 from app.conversation import ConversationState, ConversationStore, PendingRequest
+from app.history_service import STAFF_ROLES, order_history_reply, with_recommendations
 from app.inventory_service import list_product_names, list_products_reply, stock_query_reply
 from app.locales import DEFAULT_LOCALE, detect_locale, get_messages, normalize_locale
 from app.nlp.contact import extract_email, extract_phone, strip_contact_details
@@ -30,6 +31,7 @@ from app.nlp.fallback import (
     extract_bare_name,
     extract_client_answer,
     extract_client_name,
+    extract_order_history_client,
     extract_slot_answer,
     is_cancel_request,
 )
@@ -776,6 +778,34 @@ def _accept_stock_offer(
     return response
 
 
+def _order_history(
+    prompt: str, state: ConversationState, locale: str, db: Session, role: Role
+) -> CommandResponse | None:
+    """Answer a staff question about a client's past orders (US-15), else None."""
+    client = extract_order_history_client(prompt)
+    if client is None:
+        return None
+    state.pending = None
+    entities = ExtractedEntities(client=client)
+    if role not in STAFF_ROLES:
+        reply = get_messages(locale)["role_forbidden"]
+    else:
+        reply = order_history_reply(db, client, locale)
+    return _response(prompt, "order_history", entities, reply, role=role)
+
+
+def _with_recommendations(
+    response: CommandResponse, db: Session, role: Role, locale: str
+) -> CommandResponse:
+    """Append product recommendations to a successful order confirmation (US-15)."""
+    order = response.order_record
+    if order is not None:
+        response.reply = with_recommendations(
+            response.reply, db, order.client_id, order.product_id, role, locale
+        )
+    return response
+
+
 def handle_turn(
     prompt: str,
     locale: str | None,
@@ -801,19 +831,23 @@ def handle_turn(
         auth_response.conversation_id = conversation_id
         return auth_response
 
+    def finish(response: CommandResponse) -> CommandResponse:
+        response.role = role
+        store.save(conversation_id, state)
+        response.conversation_id = conversation_id
+        return redact_for_role(_with_recommendations(response, db, role, resolved_locale), role)
+
     offer_response = _accept_stock_offer(prompt, state, resolved_locale, db)
     if offer_response is not None:
-        offer_response.role = role
-        store.save(conversation_id, state)
-        offer_response.conversation_id = conversation_id
-        return redact_for_role(offer_response, role)
+        return finish(offer_response)
+
+    history_response = _order_history(prompt, state, resolved_locale, db, role)
+    if history_response is not None:
+        return finish(history_response)
 
     agent_response = run_agent_turn(prompt, state, db, role=role, locale=resolved_locale)
     if agent_response is not None:
-        agent_response.role = role
-        store.save(conversation_id, state)
-        agent_response.conversation_id = conversation_id
-        return redact_for_role(agent_response, role)
+        return finish(agent_response)
 
     catalog_products = list_product_names(db)
 
@@ -831,7 +865,4 @@ def handle_turn(
             role=role,
         )
 
-    response.role = role
-    store.save(conversation_id, state)
-    response.conversation_id = conversation_id
-    return redact_for_role(response, role)
+    return finish(response)

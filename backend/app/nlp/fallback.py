@@ -234,6 +234,23 @@ def fallback_parse_message(prompt: str) -> ParsedMessage:
     return ParsedMessage(intent="unknown", confidence=0.9)
 
 
+def extract_order_history_client(
+    original_text: str, packs: tuple[LanguagePack, ...] = ALL_PACKS
+) -> str | None:
+    """Return the client named in an order-history question (US-15), else None."""
+    # Stripping Romanian diacritics keeps character positions, so spans map back.
+    plain = strip_diacritics(original_text).strip()
+    original = original_text.strip()
+    for pack in packs:
+        for pattern in pack.order_history_patterns:
+            match = pattern.search(plain)
+            if match:
+                start, end = match.span("client")
+                name = " ".join(original[start:end].split())
+                return name or None
+    return None
+
+
 def is_cancel_request(text: str, packs: tuple[LanguagePack, ...] = ALL_PACKS) -> bool:
     """Return True if the message asks to abandon the current request."""
     norm = normalize_text(text)

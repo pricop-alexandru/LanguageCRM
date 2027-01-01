@@ -428,8 +428,8 @@ Prioritățile sunt exprimate prin etichetele `p/high`, `p/medium` și `p/low`:
 
 **Criterii de acceptare:**
 
-- [ ] La cerere, sistemul returnează comenzile clientului.
-- [ ] Istoricul este folosit pentru recomandări de produse similare.
+- [ ] La cerere, operatorul sau managerul primește comenzile clientului (în chat, de exemplu „Ce a comandat Ion Popescu?”, sau prin `GET /api/clients/{id}/orders`), de la cea mai nouă; clientul (rolul customer) nu are acces.
+- [ ] După fiecare comandă plasată, răspunsul recomandă până la 3 produse în stoc din categoriile comenzilor anterioare ale clientului și ale comenzii curente, cu prioritate pentru produsele necumpărate încă.
 - [ ] Recomandările nu repetă produsele din comanda curentă.
 - [ ] Un client fără istoric primește un mesaj neutru.
 
