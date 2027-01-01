@@ -5,7 +5,7 @@ from typing import Any
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.database import Product
+from app.database import DEFAULT_PRODUCT_CATEGORY, Product
 from app.identity import normalize_name
 from app.locales import get_messages
 
@@ -20,12 +20,36 @@ class DuplicateProductError(Exception):
     """Raised when a product with the same normalized name already exists."""
 
 
-def create_product(db: Session, name: str, price: float, stock_quantity: int) -> Product:
-    """Store a new product with its initial stock (US-08).
+# Most alternatives suggested when a product does not have enough stock (US-13).
+MAX_ALTERNATIVES = 3
+
+
+def _canonical_category(db: Session, category: str) -> str:
+    """Reuse the spelling of an existing category that differs only in case or diacritics."""
+    wanted = normalize_name(category)
+    for (existing,) in db.query(Product.category).distinct():
+        if normalize_name(existing) == wanted:
+            return existing
+    return category
+
+
+def create_product(
+    db: Session,
+    name: str,
+    price: float,
+    stock_quantity: int,
+    category: str = DEFAULT_PRODUCT_CATEGORY,
+) -> Product:
+    """Store a new product with its initial stock (US-08) and category (US-13).
 
     Names are unique ignoring case, extra spaces and diacritics.
     """
-    product = Product(name=name, price=price, stock_quantity=stock_quantity)
+    product = Product(
+        name=name,
+        price=price,
+        stock_quantity=stock_quantity,
+        category=_canonical_category(db, category),
+    )
     if db.query(Product).filter(Product.normalized_name == product.normalized_name).first():
         raise DuplicateProductError(f"A product named '{product.name}' already exists")
     db.add(product)
@@ -58,7 +82,10 @@ def seed_products(db: Session, products: list[dict[str, Any]] | None = None) -> 
     inserted = 0
     for item in catalog:
         product = Product(
-            name=item["name"], price=item["price"], stock_quantity=item["stock_quantity"]
+            name=item["name"],
+            price=item["price"],
+            stock_quantity=item["stock_quantity"],
+            category=item.get("category", DEFAULT_PRODUCT_CATEGORY),
         )
         if product.normalized_name in existing:
             continue
@@ -107,6 +134,30 @@ def find_product_by_name(db: Session, product_name: str) -> Product | None:
             matches.append(candidate)
 
     return matches[0] if len(matches) == 1 else None
+
+
+def find_similar_products(
+    db: Session, product: Product, limit: int = MAX_ALTERNATIVES
+) -> list[Product]:
+    """Return in-stock products of the same category, closest in price first (US-13).
+
+    Products in the default category are not considered similar to each other,
+    since that category only means the product was never categorized.
+    """
+    if product.category == DEFAULT_PRODUCT_CATEGORY:
+        return []
+    candidates = (
+        db.query(Product)
+        .filter(
+            Product.category == product.category,
+            Product.id != product.id,
+            Product.stock_quantity > 0,
+        )
+        .all()
+    )
+    price = float(product.price or 0.0)
+    candidates.sort(key=lambda p: (abs(float(p.price or 0.0) - price), p.normalized_name))
+    return candidates[:limit]
 
 
 def list_product_names(db: Session) -> list[str]:

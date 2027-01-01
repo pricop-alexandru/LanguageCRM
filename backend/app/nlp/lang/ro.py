@@ -159,4 +159,13 @@ RO_PACK = LanguagePack(
         r"|\bjailbreak\b",
         re.IGNORECASE,
     ),
+    offer_accept_pattern=re.compile(
+        r"^(?:da|ok|okay|bine|sigur|de\s+acord|accept|confirm|perfect)\b",
+        re.IGNORECASE,
+    ),
+    offer_filler_pattern=re.compile(
+        r"\b(?:te\s+rog|va\s+rog|atunci|comand(?:a|a-le|a-l)?|plaseaza(?:-o)?|vreau|iau|doar|numai|"
+        r"cele|disponibile|mersi|multumesc)\b",
+        re.IGNORECASE,
+    ),
 )

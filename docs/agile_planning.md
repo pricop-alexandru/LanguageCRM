@@ -393,8 +393,11 @@ Prioritățile sunt exprimate prin etichetele `p/high`, `p/medium` și `p/low`:
 
 - [ ] Comanda nu este creată când stocul este insuficient.
 - [ ] Chatbotul comunică disponibilul curent.
-- [ ] Chatbotul propune o cantitate alternativă sau un produs similar.
-- [ ] Stocul rămâne neschimbat.
+- [ ] Chatbotul propune cantitatea disponibilă (dacă este mai mare decât 0) și până la 3 produse similare: în stoc, din aceeași categorie, cele mai apropiate ca preț.
+- [ ] Fiecare produs are o categorie; categoria este obligatorie la adăugarea unui produs și apare în tabelul de stocuri.
+- [ ] Răspunsul „da” (sau „ok, N”) plasează comanda pentru cantitatea disponibilă (sau N), iar numele unui produs propus îl comandă pe acesta; orice alt răspuns anulează oferta, care expiră ca o clarificare.
+- [ ] Funcționează la fel cu agentul LLM și cu fluxul determinist.
+- [ ] Stocul rămâne neschimbat până la acceptarea ofertei.
 
 **Referințe:** CF-05
 

@@ -80,13 +80,18 @@ class ProductCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     price: float = Field(ge=0, le=1_000_000, description="Unit price in RON")
     stock_quantity: int = Field(ge=0, description="Initial quantity in stock")
+    category: str = Field(
+        min_length=1,
+        max_length=60,
+        description="Product category; products in the same category are offered as alternatives (US-13)",
+    )
 
-    @field_validator("name")
+    @field_validator("name", "category")
     @classmethod
     def strip_name(cls, value: str) -> str:
         cleaned = " ".join(value.split())
         if not cleaned:
-            raise ValueError("Name must not be blank")
+            raise ValueError("Value must not be blank")
         return cleaned
 
     @field_validator("price")
@@ -102,6 +107,7 @@ class ProductRecord(BaseModel):
 
     id: int
     name: str
+    category: str
     price: float
     stock_quantity: int
     critical_threshold: int = Field(

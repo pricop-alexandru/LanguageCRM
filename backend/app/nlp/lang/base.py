@@ -40,3 +40,7 @@ class LanguagePack:
     # LLM guardrails (US-20): attempts to override the assistant's instructions, reveal its
     # system prompt, or change its role, matched on diacritic-free lowercase text.
     prompt_injection_pattern: re.Pattern[str]
+    # Stock alternatives (US-13): replies accepting an offer for the available quantity,
+    # e.g. "da" or "ok, 5", and filler words allowed around the quantity in such a reply.
+    offer_accept_pattern: re.Pattern[str]
+    offer_filler_pattern: re.Pattern[str]

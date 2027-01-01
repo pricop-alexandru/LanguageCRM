@@ -153,4 +153,12 @@ EN_PACK = LanguagePack(
         r"|\bjailbreak\b",
         re.IGNORECASE,
     ),
+    offer_accept_pattern=re.compile(
+        r"^(?:yes|yeah|yep|ok|okay|sure|accept|confirm|fine|deal|go\s+ahead)\b",
+        re.IGNORECASE,
+    ),
+    offer_filler_pattern=re.compile(
+        r"\b(?:please|then|order|place|it|them|just|only|the|available|ones|thanks|thank\s+you|go\s+ahead)\b",
+        re.IGNORECASE,
+    ),
 )

@@ -38,6 +38,29 @@ When an `order` request has all required slots (`product`, `quantity`, `client`)
 - **Busy database:** an order that finds the database locked by another writer is retried (3 attempts with backoff). If it is still locked, the chat answers `order_processing_failed` ("nothing was changed, please try again") instead of an HTTP 500.
 - Tests in `tests/test_order_atomicity.py` run real concurrent orders on a temporary SQLite file.
 
+### Alternatives for Insufficient Stock (US-13)
+
+When an order asks for more than is in stock, the order is still refused and the stock is
+unchanged, but the reply (`app/stock_offer.py`) states what is available and offers:
+
+- the **available quantity**, if it is above 0;
+- up to **3 similar products**: in stock, in the same `category`, closest in price
+  (`inventory_service.find_similar_products`). Products in the default category `Altele`
+  have no alternatives.
+
+The offer is remembered in the conversation (in memory, like a clarification, and it
+expires with it). The next message is read before the agent or the parser:
+
+- `da` / `yes` (optionally with `te rog`, …) orders the available quantity; `ok, 2` orders 2;
+- naming a suggested product (a distinctive word of its name, e.g. `MX Master`) orders it,
+  with the quantity in the message or the original quantity;
+- anything else drops the offer and is handled as a normal message.
+
+Accepted offers go through the same atomic order flow, so asking for more than is
+available gets a new offer. The LLM agent's `place_order` tool returns the same offer:
+the reply is the server's template, so it always matches what the next turn accepts.
+The accept words live in the language packs (`offer_accept_pattern`, `offer_filler_pattern`).
+
 ## Conversational RBAC & TOTP 2FA (US-19)
 
 Chat sessions start in the **`customer`** role by default (catalog browsing, stock checks, and placing own orders). Staff roles (**`operator`** and **`manager`**) authenticate directly in chat using an RFC 6238 Authenticator App (Google Authenticator / Authy) without a separate login page:
@@ -127,9 +150,11 @@ not change inventory. Products come from the demo catalog or `POST /api/products
 ## Products & Initial Stock (US-08)
 
 Each product has a unique `name` (case-, whitespace- and diacritic-insensitive), a
-unit `price` in RON and a `stock_quantity`. Negative prices or stock are rejected.
+unit `price` in RON, a `stock_quantity` and a required `category` (US-13, e.g.
+`Laptopuri`, `Cabluri`). Negative prices or stock are rejected. A category that differs
+from an existing one only in case or diacritics reuses the existing spelling.
 
-- `POST /api/products` with `{"name": "Cablu HDMI 2m", "price": 39, "stock_quantity": 80}`
+- `POST /api/products` with `{"name": "Cablu HDMI 2m", "category": "Cabluri", "price": 39, "stock_quantity": 80}`
   returns `201` and the stored product, `409` if a product with the same name exists,
   or `422` for invalid data.
 - `GET /api/products` lists all products with current stock, ordered by name (the
@@ -142,6 +167,8 @@ unit `price` in RON and a `stock_quantity`. Negative prices or stock are rejecte
   `uv run python -m app.seed`. Seeding only inserts missing products; existing products
   and their stock are never changed.
 - Databases created before US-08 get the `price` column (default `0`) on startup.
+- Databases created before US-13 get the `category` column on startup: products found in
+  the demo catalog get its category, all others get `Altele`.
 
 ## Client Creation from Chat (US-05)
 

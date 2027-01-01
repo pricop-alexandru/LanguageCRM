@@ -92,7 +92,11 @@ function stockStatusFor(
 function renderStock(): void {
   const query = productSearchInput.value.trim().toLowerCase();
   const visible = query
-    ? products.filter((product) => product.name.toLowerCase().includes(query))
+    ? products.filter(
+        (product) =>
+          product.name.toLowerCase().includes(query) ||
+          product.category.toLowerCase().includes(query),
+      )
     : products;
 
   const rows = visible.map((product) => {
@@ -103,6 +107,8 @@ function renderStock(): void {
     }
     const nameCell = document.createElement("td");
     nameCell.textContent = product.name;
+    const categoryCell = document.createElement("td");
+    categoryCell.textContent = product.category;
     const quantityCell = document.createElement("td");
     quantityCell.textContent = String(product.stock_quantity);
     const thresholdCell = document.createElement("td");
@@ -112,13 +118,30 @@ function renderStock(): void {
     badge.className = status.className;
     badge.textContent = status.label;
     statusCell.appendChild(badge);
-    row.append(nameCell, quantityCell, thresholdCell, statusCell);
+    row.append(nameCell, categoryCell, quantityCell, thresholdCell, statusCell);
     return row;
   });
   stockTableBody.replaceChildren(...rows);
+  renderCategoryOptions();
 
   stockEmptyMessage.hidden = products.length > 0;
   stockNoResultsMessage.hidden = !(products.length > 0 && visible.length === 0);
+}
+
+const categoryOptions = document.getElementById("productCategories") as HTMLDataListElement;
+
+/** Suggest the categories already in use in the add-product form (US-13). */
+function renderCategoryOptions(): void {
+  const categories = [...new Set(products.map((product) => product.category))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+  categoryOptions.replaceChildren(
+    ...categories.map((category) => {
+      const option = document.createElement("option");
+      option.value = category;
+      return option;
+    }),
+  );
 }
 
 async function loadStock(): Promise<void> {
@@ -167,6 +190,9 @@ const addProductStatus = document.getElementById(
   "addProductStatus"
 ) as HTMLParagraphElement;
 const addProductName = document.getElementById("addProductName") as HTMLInputElement;
+const addProductCategory = document.getElementById(
+  "addProductCategory"
+) as HTMLInputElement;
 const addProductPrice = document.getElementById(
   "addProductPrice"
 ) as HTMLInputElement;
@@ -206,6 +232,7 @@ async function addProductSubmit(event: Event): Promise<void> {
       },
       body: JSON.stringify({
         name: addProductName.value.trim(),
+        category: addProductCategory.value.trim(),
         price: parseFloat(addProductPrice.value),
         stock_quantity: parseInt(addProductStock.value, 10),
       }),
@@ -234,6 +261,7 @@ async function addProductSubmit(event: Event): Promise<void> {
     addProductStatus.textContent = `Produsul „${created.name}” a fost adăugat.`;
     addProductStatus.className = "status-message status-success";
     addProductName.value = "";
+    addProductCategory.value = "";
     addProductPrice.value = "";
     addProductStock.value = "";
     setTimeout(() => showAddProductForm(false), 1500);

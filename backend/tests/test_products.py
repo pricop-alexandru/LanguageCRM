@@ -25,7 +25,7 @@ def authorize_manager() -> Iterator[None]:
     yield
     app.dependency_overrides.pop(get_current_role, None)
 
-HDMI = {"name": "Cablu HDMI 2m", "price": 39, "stock_quantity": 80}
+HDMI = {"name": "Cablu HDMI 2m", "category": "Cabluri", "price": 39, "stock_quantity": 80}
 
 
 def add(product: dict[str, Any]) -> Any:
@@ -39,6 +39,7 @@ def test_new_product_is_created_and_persisted(test_sessionmaker: sessionmaker[Se
     assert response.json() == {
         "id": 1,
         "name": "Cablu HDMI 2m",
+        "category": "Cabluri",
         "price": 39.0,
         "stock_quantity": 80,
         "critical_threshold": 5,
@@ -49,8 +50,8 @@ def test_new_product_is_created_and_persisted(test_sessionmaker: sessionmaker[Se
 
 
 def test_new_product_appears_in_stock_list_immediately() -> None:
-    add({"name": "Toner HP 59X negru", "price": 699, "stock_quantity": 4})
-    add({"name": "Toner HP 59A negru", "price": 449.5, "stock_quantity": 10})
+    add({"name": "Toner HP 59X negru", "price": 699, "stock_quantity": 4, "category": "Tonere"})
+    add({"name": "Toner HP 59A negru", "price": 449.5, "stock_quantity": 10, "category": "Tonere"})
 
     response = client.get("/api/products")
 
@@ -68,7 +69,7 @@ def test_zero_initial_stock_is_allowed() -> None:
 
 
 def test_price_is_rounded_and_name_whitespace_is_collapsed() -> None:
-    response = add({"name": "  Cablu   HDMI 2m ", "price": 39.999, "stock_quantity": 1})
+    response = add({"name": "  Cablu   HDMI 2m ", "price": 39.999, "stock_quantity": 1, "category": "Cabluri"})
     assert response.json()["name"] == "Cablu HDMI 2m"
     assert response.json()["price"] == 40.0
 
@@ -84,8 +85,8 @@ def test_product_name_is_unique(name: str, test_sessionmaker: sessionmaker[Sessi
 
 
 def test_uniqueness_ignores_diacritics() -> None:
-    add({"name": "Hârtie copiator A4", "price": 29, "stock_quantity": 200})
-    assert add({"name": "Hartie copiator A4", "price": 29, "stock_quantity": 1}).status_code == 409
+    add({"name": "Hârtie copiator A4", "price": 29, "stock_quantity": 200, "category": "Hârtie"})
+    assert add({"name": "Hartie copiator A4", "price": 29, "stock_quantity": 1, "category": "Hârtie"}).status_code == 409
 
 
 @pytest.mark.parametrize(
@@ -141,7 +142,7 @@ def test_demo_catalog_has_similar_names_for_disambiguation(
 def test_seeding_is_idempotent_and_keeps_existing_stock(
     test_sessionmaker: sessionmaker[Session],
 ) -> None:
-    add({"name": "Cablu HDMI 1m", "price": 25, "stock_quantity": 3})
+    add({"name": "Cablu HDMI 1m", "price": 25, "stock_quantity": 3, "category": "Cabluri"})
 
     with test_sessionmaker() as db:
         assert seed_products(db) == 49
@@ -166,7 +167,7 @@ def test_seeded_products_are_listed(test_sessionmaker: sessionmaker[Session]) ->
 def test_stock_list_reflects_current_database_state() -> None:
     """US-10: the dashboard feed mirrors live DB stock, including zero stock."""
     add({**HDMI, "stock_quantity": 0})
-    add({"name": "Toner HP 59A negru", "price": 449.5, "stock_quantity": 3})
+    add({"name": "Toner HP 59A negru", "price": 449.5, "stock_quantity": 3, "category": "Tonere"})
 
     products = {p["name"]: p for p in client.get("/api/products").json()}
 

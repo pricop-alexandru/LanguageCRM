@@ -49,8 +49,8 @@
             <input
               id="productSearch"
               type="search"
-              placeholder="Search by product..."
-              aria-label="Search products by name"
+              placeholder="Search by product or category..."
+              aria-label="Search products by name or category"
             />
             <button id="stockRefreshBtn" type="button" class="nav-btn" aria-label="Refresh stock levels">
               Refresh
@@ -66,6 +66,7 @@
             <thead>
               <tr>
                 <th>Product</th>
+                <th>Category</th>
                 <th>Quantity</th>
                 <th>Critical threshold</th>
                 <th>Status</th>
@@ -86,6 +87,12 @@
             <div class="form-row">
               <label for="addProductName">Nume produs</label>
               <input id="addProductName" type="text" placeholder="Ex. Cablu HDMI 2m" required aria-label="Product name" />
+            </div>
+            <div class="form-row">
+              <label for="addProductCategory">Categorie</label>
+              <!-- Existing categories are suggested; typing a new one creates it (US-13). -->
+              <input id="addProductCategory" type="text" list="productCategories" maxlength="60" placeholder="Ex. Cabluri" required aria-label="Product category" />
+              <datalist id="productCategories"></datalist>
             </div>
             <div class="form-row">
               <label for="addProductPrice">Preț (RON)</label>

@@ -1,251 +1,301 @@
 [
   {
     "name": "Laptop Lenovo ThinkPad E14 Gen 5",
+    "category": "Laptopuri",
     "price": 4299.0,
     "stock_quantity": 12
   },
   {
     "name": "Laptop Lenovo ThinkPad E16 Gen 1",
+    "category": "Laptopuri",
     "price": 4599.0,
     "stock_quantity": 8
   },
   {
     "name": "Laptop Lenovo ThinkPad T14 Gen 4",
+    "category": "Laptopuri",
     "price": 6899.0,
     "stock_quantity": 5
   },
   {
     "name": "Laptop Dell Latitude 5440",
+    "category": "Laptopuri",
     "price": 5199.0,
     "stock_quantity": 10
   },
   {
     "name": "Laptop Dell Latitude 5540",
+    "category": "Laptopuri",
     "price": 5499.0,
     "stock_quantity": 4
   },
   {
     "name": "Laptop HP ProBook 450 G10",
+    "category": "Laptopuri",
     "price": 4099.0,
     "stock_quantity": 0
   },
   {
     "name": "Monitor Dell P2423 24\"",
+    "category": "Monitoare",
     "price": 1049.0,
     "stock_quantity": 20
   },
   {
     "name": "Monitor Dell P2723 27\"",
+    "category": "Monitoare",
     "price": 1399.0,
     "stock_quantity": 15
   },
   {
     "name": "Monitor Dell U2723QE 27\" 4K",
+    "category": "Monitoare",
     "price": 2799.0,
     "stock_quantity": 3
   },
   {
     "name": "Monitor LG 24MK430H 24\"",
+    "category": "Monitoare",
     "price": 599.0,
     "stock_quantity": 25
   },
   {
     "name": "Monitor LG 27UL500 27\" 4K",
+    "category": "Monitoare",
     "price": 1299.0,
     "stock_quantity": 7
   },
   {
     "name": "Monitor Samsung S24C360 24\" curbat",
+    "category": "Monitoare",
     "price": 549.0,
     "stock_quantity": 18
   },
   {
     "name": "Mouse wireless Logitech M185 gri",
+    "category": "Mouse-uri",
     "price": 69.0,
     "stock_quantity": 60
   },
   {
     "name": "Mouse wireless Logitech M185 albastru",
+    "category": "Mouse-uri",
     "price": 69.0,
     "stock_quantity": 35
   },
   {
     "name": "Mouse wireless Logitech M190",
+    "category": "Mouse-uri",
     "price": 79.0,
     "stock_quantity": 40
   },
   {
     "name": "Mouse Logitech MX Master 3S",
+    "category": "Mouse-uri",
     "price": 499.0,
     "stock_quantity": 9
   },
   {
     "name": "Mouse Logitech MX Anywhere 3S",
+    "category": "Mouse-uri",
     "price": 399.0,
     "stock_quantity": 2
   },
   {
     "name": "Tastatură Logitech K120 USB",
+    "category": "Tastaturi",
     "price": 59.0,
     "stock_quantity": 50
   },
   {
     "name": "Tastatură wireless Logitech K270",
+    "category": "Tastaturi",
     "price": 129.0,
     "stock_quantity": 30
   },
   {
     "name": "Tastatură Logitech MX Keys S",
+    "category": "Tastaturi",
     "price": 549.0,
     "stock_quantity": 6
   },
   {
     "name": "Tastatură Logitech MX Keys Mini",
+    "category": "Tastaturi",
     "price": 449.0,
     "stock_quantity": 4
   },
   {
     "name": "Tastatură mecanică Keychron K2",
+    "category": "Tastaturi",
     "price": 499.0,
     "stock_quantity": 0
   },
   {
     "name": "Căști Jabra Evolve2 30 USB-A",
+    "category": "Căști",
     "price": 399.0,
     "stock_quantity": 14
   },
   {
     "name": "Căști Jabra Evolve2 30 USB-C",
+    "category": "Căști",
     "price": 419.0,
     "stock_quantity": 11
   },
   {
     "name": "Căști wireless Jabra Evolve2 65",
+    "category": "Căști",
     "price": 1099.0,
     "stock_quantity": 5
   },
   {
     "name": "Căști Logitech H390 USB",
+    "category": "Căști",
     "price": 179.0,
     "stock_quantity": 22
   },
   {
     "name": "Căști wireless Sony WH-1000XM5",
+    "category": "Căști",
     "price": 1699.0,
     "stock_quantity": 3
   },
   {
     "name": "Cablu HDMI 1m",
+    "category": "Cabluri",
     "price": 29.0,
     "stock_quantity": 100
   },
   {
     "name": "Cablu HDMI 2m",
+    "category": "Cabluri",
     "price": 39.0,
     "stock_quantity": 80
   },
   {
     "name": "Cablu HDMI 5m",
+    "category": "Cabluri",
     "price": 69.0,
     "stock_quantity": 25
   },
   {
     "name": "Cablu USB-C la USB-C 1m",
+    "category": "Cabluri",
     "price": 49.0,
     "stock_quantity": 70
   },
   {
     "name": "Cablu USB-C la USB-A 1m",
+    "category": "Cabluri",
     "price": 39.0,
     "stock_quantity": 65
   },
   {
     "name": "Docking station Dell WD19S",
+    "category": "Docking și adaptoare",
     "price": 899.0,
     "stock_quantity": 8
   },
   {
     "name": "Docking station Dell WD22TB4",
+    "category": "Docking și adaptoare",
     "price": 1599.0,
     "stock_quantity": 0
   },
   {
     "name": "Adaptor USB-C la HDMI",
+    "category": "Docking și adaptoare",
     "price": 89.0,
     "stock_quantity": 45
   },
   {
     "name": "Adaptor USB-C la Ethernet",
+    "category": "Docking și adaptoare",
     "price": 99.0,
     "stock_quantity": 30
   },
   {
     "name": "SSD Samsung 870 EVO 500GB",
+    "category": "Stocare",
     "price": 279.0,
     "stock_quantity": 20
   },
   {
     "name": "SSD Samsung 870 EVO 1TB",
+    "category": "Stocare",
     "price": 449.0,
     "stock_quantity": 12
   },
   {
     "name": "SSD Samsung 990 PRO 1TB",
+    "category": "Stocare",
     "price": 649.0,
     "stock_quantity": 6
   },
   {
     "name": "Stick USB SanDisk Ultra 64GB",
+    "category": "Stocare",
     "price": 39.0,
     "stock_quantity": 90
   },
   {
     "name": "Stick USB SanDisk Ultra 128GB",
+    "category": "Stocare",
     "price": 59.0,
     "stock_quantity": 55
   },
   {
     "name": "Toner HP 59A negru",
+    "category": "Tonere",
     "price": 449.0,
     "stock_quantity": 10
   },
   {
     "name": "Toner HP 59X negru",
+    "category": "Tonere",
     "price": 699.0,
     "stock_quantity": 4
   },
   {
     "name": "Toner HP 26A negru",
+    "category": "Tonere",
     "price": 399.0,
     "stock_quantity": 7
   },
   {
     "name": "Hârtie copiator A4 80g/mp, 500 coli",
+    "category": "Hârtie",
     "price": 29.0,
     "stock_quantity": 200
   },
   {
     "name": "Hârtie copiator A3 80g/mp, 500 coli",
+    "category": "Hârtie",
     "price": 59.0,
     "stock_quantity": 40
   },
   {
     "name": "Telefon Apple iPhone 15 128GB",
+    "category": "Telefoane",
     "price": 3999.0,
     "stock_quantity": 9
   },
   {
     "name": "Telefon Apple iPhone 15 256GB",
+    "category": "Telefoane",
     "price": 4599.0,
     "stock_quantity": 5
   },
   {
     "name": "Telefon Apple iPhone 15 Pro 128GB",
+    "category": "Telefoane",
     "price": 5299.0,
     "stock_quantity": 0
   },
   {
     "name": "Telefon Samsung Galaxy S24 128GB",
+    "category": "Telefoane",
     "price": 3799.0,
     "stock_quantity": 11
   }

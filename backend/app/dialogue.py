@@ -18,8 +18,8 @@ from typing import Literal
 
 from sqlalchemy.orm import Session
 
-from app.agent import run_agent_turn
-from app.guardrails import redact_for_role
+from app.agent import MAX_HISTORY_MESSAGES, run_agent_turn
+from app.guardrails import ContactVault, redact_for_role
 from app.auth import StaffRole, issue_role_token, verify_totp
 from app.client_service import ClientIdentityConflictError, resolve_or_create_client
 from app.conversation import ConversationState, ConversationStore, PendingRequest
@@ -41,6 +41,7 @@ from app.order_service import (
     ProductNotFoundError,
     place_order,
 )
+from app.stock_offer import build_stock_offer, choose_from_offer
 from app.schemas import (
     ClientRecord,
     ClientResolutionResponse,
@@ -183,9 +184,13 @@ def _remember_client(
 
 
 def _place_order(
-    prompt: str, parsed: ParsedMessage, locale: str, db: Session
+    prompt: str, parsed: ParsedMessage, locale: str, db: Session, state: ConversationState
 ) -> CommandResponse:
-    """Validate stock, create/reuse client, persist the order, and return confirmation."""
+    """Validate stock, create/reuse client, persist the order, and return confirmation.
+
+    When the stock is insufficient, the available quantity and similar products are
+    offered instead and the offer is remembered in ``state`` (US-13).
+    """
     replies = get_messages(locale)
     entities = parsed.entities
     assert entities.product is not None
@@ -214,15 +219,14 @@ def _place_order(
             source=parsed.source,
         )
     except InsufficientStockError as exc:
+        state.stock_offer, reply = build_stock_offer(
+            db, exc, entities.client, phone, email, locale
+        )
         return _response(
             prompt,
             parsed.intent,
             entities,
-            replies["order_insufficient_stock"].format(
-                product=exc.product_name,
-                requested=exc.requested,
-                available=exc.available,
-            ),
+            reply,
             confidence=parsed.confidence,
             source=parsed.source,
         )
@@ -284,11 +288,11 @@ def _place_order(
 
 
 def _complete(
-    prompt: str, parsed: ParsedMessage, locale: str, db: Session
+    prompt: str, parsed: ParsedMessage, locale: str, db: Session, state: ConversationState
 ) -> CommandResponse:
     """Respond to a fully specified request, placing orders or querying inventory."""
     if parsed.intent == "order":
-        return _place_order(prompt, parsed, locale, db)
+        return _place_order(prompt, parsed, locale, db, state)
 
     if parsed.intent == "list_products":
         reply = list_products_reply(db, locale)
@@ -401,10 +405,10 @@ def _start(
             return _response(
                 prompt, parsed.intent, parsed.entities, reply, parsed.confidence, parsed.source
             )
-        return _complete(prompt, parsed, locale, db)
+        return _complete(prompt, parsed, locale, db, state)
 
     if not missing_slots(parsed.intent, parsed.entities):
-        return _complete(prompt, parsed, locale, db)
+        return _complete(prompt, parsed, locale, db, state)
 
     state.pending = PendingRequest(
         intent=parsed.intent,  # type: ignore[arg-type]
@@ -575,7 +579,7 @@ def _continue(
             entities=pending.entities,
             source=pending.source,
         )
-        return _complete(prompt, completed, locale, db)
+        return _complete(prompt, completed, locale, db, state)
 
     if len(missing) < len(missing_at_start) or named_client:
         pending.attempts = 0  # the user made progress
@@ -738,6 +742,40 @@ def _handle_conversational_auth(
     return None
 
 
+def _accept_stock_offer(
+    prompt: str, state: ConversationState, locale: str, db: Session
+) -> CommandResponse | None:
+    """Place the order the user chose from a pending stock offer (US-13).
+
+    The offer is dropped whatever the answer; None means the message did not accept
+    it and is handled as a new message.
+    """
+    offer = state.stock_offer
+    state.stock_offer = None
+    if offer is None:
+        return None
+    choice = choose_from_offer(prompt, offer)
+    if choice is None:
+        return None
+    order = ParsedMessage(
+        intent="order",
+        entities=ExtractedEntities(
+            product=choice.product,
+            quantity=choice.quantity,
+            client=offer.client,
+            phone=offer.phone,
+            email=offer.email,
+        ),
+    )
+    response = _place_order(prompt, order, locale, db, state)
+    # Keep the agent's history in step with what happened outside it.
+    vault = ContactVault(state.contact_vault)
+    state.messages.append({"role": "user", "content": vault.mask(prompt)})
+    state.messages.append({"role": "assistant", "content": vault.mask(response.reply)})
+    state.messages = state.messages[-MAX_HISTORY_MESSAGES:]
+    return response
+
+
 def handle_turn(
     prompt: str,
     locale: str | None,
@@ -758,9 +796,17 @@ def handle_turn(
 
     auth_response = _handle_conversational_auth(prompt, state, role, resolved_locale)
     if auth_response is not None:
+        state.stock_offer = None
         store.save(conversation_id, state)
         auth_response.conversation_id = conversation_id
         return auth_response
+
+    offer_response = _accept_stock_offer(prompt, state, resolved_locale, db)
+    if offer_response is not None:
+        offer_response.role = role
+        store.save(conversation_id, state)
+        offer_response.conversation_id = conversation_id
+        return redact_for_role(offer_response, role)
 
     agent_response = run_agent_turn(prompt, state, db, role=role, locale=resolved_locale)
     if agent_response is not None:
