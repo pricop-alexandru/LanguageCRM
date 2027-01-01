@@ -11,6 +11,7 @@ from app.client_service import (
 )
 from app.database import Client, Product, SessionLocal, get_db, init_db
 from app.dialogue import handle_turn
+from app.history_service import client_orders
 from app.inventory_service import (
     DuplicateProductError,
     create_product,
@@ -23,6 +24,7 @@ from app.schemas import (
     ClientResolutionResponse,
     CommandResponse,
     NaturalLanguagePrompt,
+    OrderRecord,
     ProductCreate,
     ProductRecord,
 )
@@ -89,6 +91,22 @@ def list_clients(
     """List stored clients, newest first (used by the dashboard, US-07)."""
     clients = db.query(Client).order_by(Client.id.desc()).all()
     return [ClientRecord.model_validate(client) for client in clients]
+
+
+@app.get("/api/clients/{client_id}/orders", response_model=list[OrderRecord])
+def get_client_orders(
+    client_id: int,
+    db: Session = Depends(get_db),
+    _: Role = Depends(require_roles("operator", "manager")),
+) -> list[OrderRecord]:
+    """Return a client's orders, newest first (US-15); 404 if the client does not exist."""
+    client = db.get(Client, client_id)
+    if client is None:
+        raise HTTPException(status_code=404, detail="Client not found")
+    return [
+        OrderRecord.model_validate(order).model_copy(update={"client_name": client.name})
+        for order in client_orders(db, client_id)
+    ]
 
 
 @app.post("/api/products", response_model=ProductRecord, status_code=201)

@@ -61,6 +61,24 @@ available gets a new offer. The LLM agent's `place_order` tool returns the same 
 the reply is the server's template, so it always matches what the next turn accepts.
 The accept words live in the language packs (`offer_accept_pattern`, `offer_filler_pattern`).
 
+## Order History & Recommendations (US-15)
+
+`app/history_service.py` reads a client's past orders (newest first) and recommends products.
+
+- **Staff only:** operators and managers can ask in the chat (`Ce a comandat Ion Popescu?`,
+  `Istoricul comenzilor pentru Ion Popescu`, `What did John Smith order?`) or call
+  `GET /api/clients/{id}/orders` (`401`/`403` for others, `404` for an unknown client).
+  Recognized questions are answered before the LLM agent; other phrasings reach the
+  agent's staff-only `get_order_history` tool. Customers get `role_forbidden`. The chat
+  lists the latest 10 orders; a client with no orders gets a neutral message.
+- **Recommendations:** every successful order confirmation (any role, rules or agent)
+  ends with up to 3 in-stock products from the categories of the client's past orders and
+  of the current order. The product just ordered is never recommended; products the client
+  has not bought come first, then the current order's category, then the closest price.
+  Customers see only names; staff also see stock and price. Products in `Altele` give no
+  recommendations. The history question patterns live in the language packs
+  (`order_history_patterns`).
+
 ## Conversational RBAC & TOTP 2FA (US-19)
 
 Chat sessions start in the **`customer`** role by default (catalog browsing, stock checks, and placing own orders). Staff roles (**`operator`** and **`manager`**) authenticate directly in chat using an RFC 6238 Authenticator App (Google Authenticator / Authy) without a separate login page:

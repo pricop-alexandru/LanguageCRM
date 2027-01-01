@@ -29,6 +29,7 @@ from app.guardrails import (
     ungrounded_numbers,
 )
 from app.identity import normalize_email, normalize_phone
+from app.history_service import MAX_ORDERS_IN_REPLY, client_orders, find_client_by_name, order_history_reply
 from app.inventory_service import find_product_by_name, list_products_reply, stock_query_reply
 from app.locales import DEFAULT_LOCALE, get_messages
 from app.order_service import (
@@ -64,7 +65,8 @@ SYSTEM_PROMPT = (
     "- Always reply naturally, concisely, and politely in the EXACT language the user writes in "
     "(Romanian or English). Never repeat greetings unnecessarily in follow-up turns.\n"
     "- You have tools to browse the product catalog (list_products), check stock for a product "
-    "(check_stock), place an order (place_order), and register a client (create_client).\n"
+    "(check_stock), place an order (place_order), register a client (create_client) and, for staff, look up "
+    "a client's past orders (get_order_history).\n"
     "- NEVER invent products, stock counts, prices, or order numbers. Always call the appropriate tool "
     "and only state numbers that appear in tool results.\n"
     "- Before calling place_order, ensure you know the product, positive integer quantity, and client name. "
@@ -94,12 +96,14 @@ TOOL_ROLES: dict[str, frozenset[Role]] = {
     "check_stock": ALL_ROLES,
     "place_order": ALL_ROLES,
     "create_client": STAFF_ROLES,
+    "get_order_history": STAFF_ROLES,
 }
 TOOL_INTENTS: dict[str, IntentType] = {
     "list_products": "list_products",
     "check_stock": "stock_query",
     "place_order": "order",
     "create_client": "add_client",
+    "get_order_history": "order_history",
 }
 
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -115,6 +119,10 @@ class ListProductsArguments(_ToolArguments):
 
 class CheckStockArguments(_ToolArguments):
     product_name: ShortText
+
+
+class OrderHistoryArguments(_ToolArguments):
+    client_name: ShortText
 
 
 def _optional_phone(value: Any) -> str | None:
@@ -177,6 +185,7 @@ TOOL_ARGUMENTS: dict[str, type[_ToolArguments]] = {
     "check_stock": CheckStockArguments,
     "place_order": PlaceOrderArguments,
     "create_client": CreateClientArguments,
+    "get_order_history": OrderHistoryArguments,
 }
 
 
@@ -240,6 +249,20 @@ TOOLS: list[dict[str, Any]] = [
                     "email": {"type": "string", "description": "Client email address."},
                 },
                 "required": ["name", "phone", "email"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_order_history",
+            "description": "List a client's past orders, newest first (staff only).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "client_name": {"type": "string", "description": "Client full name."},
+                },
+                "required": ["client_name"],
             },
         },
     },
@@ -330,6 +353,9 @@ def _execute_tool(
 
     if isinstance(args, PlaceOrderArguments):
         return _place_order_tool(args, db, state, locale)
+
+    if isinstance(args, OrderHistoryArguments):
+        return _order_history_tool(args, db, locale)
 
     assert isinstance(args, CreateClientArguments)
     return _create_client_tool(args, db, state, locale)
@@ -453,6 +479,36 @@ def _place_order_tool(
         ),
         order_record,
         client_record,
+        reply=reply,
+    )
+
+
+def _order_history_tool(args: OrderHistoryArguments, db: Session, locale: str) -> ToolResult:
+    client = find_client_by_name(db, args.client_name)
+    entities = ExtractedEntities(client=client.name if client else args.client_name)
+    reply = order_history_reply(db, args.client_name, locale)
+    if client is None:
+        return ToolResult({"found": False, "client_name": args.client_name}, "order_history", entities, reply=reply)
+    orders = client_orders(db, client.id)
+    return ToolResult(
+        {
+            "found": True,
+            "client_name": client.name,
+            "orders": [
+                {
+                    "order_id": order.id,
+                    "date": order.created_at.strftime("%Y-%m-%d") if order.created_at else None,
+                    "product_name": order.product_name,
+                    "quantity": order.quantity,
+                    "total_price_ron": order.total_price,
+                    "status": order.status,
+                }
+                for order in orders[:MAX_ORDERS_IN_REPLY]
+            ],
+            "total_orders": len(orders),
+        },
+        "order_history",
+        entities,
         reply=reply,
     )
 

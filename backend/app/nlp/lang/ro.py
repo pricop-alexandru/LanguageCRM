@@ -168,4 +168,21 @@ RO_PACK = LanguagePack(
         r"cele|disponibile|mersi|multumesc)\b",
         re.IGNORECASE,
     ),
+    order_history_patterns=(
+        re.compile(
+            r"\bce\s+(?:a|au)\s+(?:mai\s+)?(?:comandat|cumparat)\s+(?:clientul\s+|clienta\s+)?"
+            r"(?P<client>[^?.!,]+?)\s*(?:pana\s+acum|in\s+trecut)?\s*[?.!]*$",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"\bistoric(?:ul)?\s+(?:de\s+)?comenzi(?:lor)?\s+(?:(?:al|ale|pentru|lui|clientului|clientei)\s+)*"
+            r"(?P<client>[^?.!,]+?)\s*[?.!]*$",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"\bcomenzile\s+(?:(?:lui|clientului|clientei|pentru|facute\s+de|plasate\s+de)\s+)+"
+            r"(?P<client>[^?.!,]+?)\s*[?.!]*$",
+            re.IGNORECASE,
+        ),
+    ),
 )

@@ -7,7 +7,14 @@ from app.identity import normalize_email, normalize_phone
 from app.inventory_service import CRITICAL_STOCK_THRESHOLD
 
 IntentType = Literal[
-    "order", "stock_query", "list_products", "add_client", "greeting", "auth", "unknown"
+    "order",
+    "stock_query",
+    "list_products",
+    "add_client",
+    "order_history",
+    "greeting",
+    "auth",
+    "unknown",
 ]
 ParserSource = Literal["openrouter", "fallback"]
 SlotName = Literal["product", "quantity", "client", "phone", "email"]
