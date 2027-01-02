@@ -19,6 +19,7 @@ from app.database import DEFAULT_PRODUCT_CATEGORY, Order as DBOrder, Product as 
 from app.inventory_service import (
     find_matching_products,
     find_product_by_name,
+    match_choice,
     find_similar_products,
     load_demo_products,
     seed_products,
@@ -736,3 +737,63 @@ def test_agent_list_products_can_filter_by_minimum_quantity(
     assert products
     assert all(p["stock_quantity"] >= 40 for p in products)
     assert result.reply is not None and "Laptop" not in result.reply
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        ("I want the e16 gen 1", "Laptop Lenovo ThinkPad E16 Gen 1"),
+        ("vreau pe cel E16", "Laptop Lenovo ThinkPad E16 Gen 1"),
+        ("ok T14 please", "Laptop Lenovo ThinkPad T14 Gen 4"),
+        ("Dell", "Laptop Dell Latitude 5440"),
+        ("e14 gen 5 for John Smith", "Laptop Lenovo ThinkPad E14 Gen 5"),
+        ("the ThinkPad", None),
+        ("Lenovo", None),
+        ("the cheapest one", None),
+    ],
+)
+def test_match_choice_ignores_filler_words(answer: str, expected: str | None) -> None:
+    assert match_choice(answer, tuple(LAPTOPS_WITH_5)) == expected
+
+
+def test_choice_with_filler_words_places_the_chosen_product(
+    catalog: None, test_sessionmaker: sessionmaker[Session]
+) -> None:
+    """ "I want the e16 gen 1" used to be looked up as the product "the e16 gen 1"."""
+    first = send("I want 5 laptops", locale="en")
+    asked = send("I want the e16 gen 1", first["conversation_id"], locale="en")
+    placed = send("Ion Popescu", first["conversation_id"], locale="en")
+
+    assert "Laptop Lenovo ThinkPad E16 Gen 1" in asked["reply"]
+    assert placed["order_record"]["product_name"] == "Laptop Lenovo ThinkPad E16 Gen 1"
+    assert placed["order_record"]["quantity"] == 5
+    assert stock(test_sessionmaker, "Laptop Lenovo ThinkPad E16 Gen 1") == 3
+
+
+def test_product_and_client_in_one_answer(
+    catalog: None, test_sessionmaker: sessionmaker[Session]
+) -> None:
+    first = send("Vreau 5 laptopuri")
+    placed = send("E16 pentru Ion Popescu", first["conversation_id"])
+
+    assert placed["order_record"]["client_name"] == "Ion Popescu"
+    assert placed["order_record"]["product_name"] == "Laptop Lenovo ThinkPad E16 Gen 1"
+
+
+def test_unclear_choice_lists_the_suggestions_again(catalog: None) -> None:
+    first = send("I want 5 laptops", locale="en")
+    again = send("the ThinkPad", first["conversation_id"], locale="en")
+
+    assert again["reply"] == first["reply"]
+    assert again["missing_fields"] == ["product", "client"]
+    assert again["order_record"] is None
+
+
+def test_short_answer_picks_among_the_listed_products_only(
+    catalog: None, test_sessionmaker: sessionmaker[Session]
+) -> None:
+    """Dell Latitude 5540 (4 in stock) is not listed for 5 laptops, so "Dell" is not ambiguous."""
+    first = send("Vreau 5 laptopuri")
+    placed = send("vreau pe cel Dell pentru Ion Popescu", first["conversation_id"])
+
+    assert placed["order_record"]["product_name"] == "Laptop Dell Latitude 5440"

@@ -57,7 +57,10 @@ An order for a kind of product (`I want 5 laptops`, `Vreau 5 laptopuri`) lists o
 products whose name or category matches and that have at least that quantity in stock
 (`inventory_service.find_matching_products`); if none has enough, it lists those in stock.
 The quantity and client are remembered: asking `what laptops do you have?` repeats the same
-list, and naming one of them continues the order. A product that cannot fill the quantity
+list, and naming one of them continues the order. The answer is matched against the listed
+products only (`inventory_service.match_choice`): filler words such as `I want the` are
+ignored, so `I want the e16 gen 1` picks the ThinkPad E16; an unclear answer (`the
+ThinkPad`) lists the products again. A product that cannot fill the quantity
 gets the stock offer at once. The agent's `list_products` tool takes an optional
 `min_quantity` for the same filter.
 

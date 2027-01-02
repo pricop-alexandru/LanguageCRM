@@ -28,6 +28,7 @@ from app.inventory_service import (
     catalog_items,
     find_matching_products,
     find_product_by_name,
+    match_choice,
     list_product_names,
     list_products_reply,
     stock_query_reply,
@@ -586,6 +587,9 @@ def _continue(
     still_missing = missing_slots(pending.intent, pending.entities)
     # Phone digits must never be read as a quantity.
     quantity, product = extract_slot_answer(strip_contact_details(prompt), still_missing)
+    if pending.choices and "product" in still_missing:
+        # Only one of the suggested products can be chosen; filler words are ignored.
+        product = match_choice(strip_contact_details(prompt), pending.choices)
     pending.entities = _merge(
         pending.entities, ExtractedEntities(product=product, quantity=quantity)
     )
@@ -640,6 +644,15 @@ def _continue(
         if pending.attempts >= MAX_CLARIFICATION_ATTEMPTS:
             return _drop_pending(prompt, state, "clarification_abandoned", locale)
 
+    if pending.choices and "product" in missing:
+        # The answer named none (or several) of the suggestions: list them again.
+        return _response(
+            prompt,
+            "order",
+            pending.entities,
+            _product_choices_reply(db, pending, locale),
+            missing=missing,
+        )
     return _ask(prompt, pending, locale)
 
 
@@ -944,9 +957,11 @@ def _generic_order(
         product_query=query,
     )
     reply = _product_choices_reply(db, pending, locale)
-    in_stock = tuple(p.name for p in matches if p.stock_quantity > 0)
+    in_stock = [p for p in matches if p.stock_quantity > 0]
+    enough = [p for p in in_stock if p.stock_quantity >= quantity]
     if in_stock:
-        pending.choices = in_stock
+        # Remember exactly the products the reply lists, so a short answer picks among them.
+        pending.choices = tuple(p.name for p in (enough or in_stock))
         state.pending = pending
     _remember_exchange(state, prompt, reply)
     return _response(

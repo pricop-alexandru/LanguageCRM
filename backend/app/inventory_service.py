@@ -179,6 +179,27 @@ def find_matching_products(db: Session, query: str) -> list[Product]:
     ]
 
 
+def match_choice(text: str, choices: list[str] | tuple[str, ...]) -> str | None:
+    """Return the one product in ``choices`` that ``text`` names, or None.
+
+    Words that match no word of any choice ("I want the", "vreau pe cel", a client
+    name) are ignored; every remaining word must match the chosen name. So "I want
+    the e16 gen 1" picks "Laptop Lenovo ThinkPad E16 Gen 1", while "ThinkPad" alone
+    is ambiguous when several ThinkPads were suggested.
+    """
+    choice_words = {choice: _WORD.findall(normalize_name(choice)) for choice in choices}
+    all_words = [word for words in choice_words.values() for word in words]
+    words = [
+        word
+        for word in _WORD.findall(normalize_name(text))
+        if any(_token_stem_matches(word, candidate) for candidate in all_words)
+    ]
+    if not words:
+        return None
+    matches = [choice for choice, cw in choice_words.items() if _tokens_contained(words, cw)]
+    return matches[0] if len(matches) == 1 else None
+
+
 def catalog_items(products: list[Product], locale: str) -> str:
     """Format products as "name (N units, price RON)", comma separated."""
     replies = get_messages(locale)
