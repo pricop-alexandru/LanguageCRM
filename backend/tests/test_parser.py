@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.database import Client as DBClient, Order as DBOrder
 from app.main import app
+from app.nlp.fallback import fallback_parse_message
 from app.nlp.parser import parse_message
 
 client = TestClient(app)
@@ -286,3 +287,26 @@ def test_reply_localization_ro_en_and_fallback() -> None:
         )
         assert res_fallback.status_code == 200
         assert "Salut!" in res_fallback.json()["reply"]
+
+
+@pytest.mark.parametrize(
+    ("prompt", "product", "quantity", "client"),
+    [
+        ("Vreau 10 Dell Latitude 5440", "dell latitude 5440", 10, None),
+        ("vreau 5 monitoare Dell U2723QE", "monitoare dell u2723qe", 5, None),
+        ("I want 10 Dell Latitude 5440 for John Smith", "dell latitude 5440", 10, "John Smith"),
+    ],
+)
+def test_wish_followed_by_a_quantity_is_an_order(
+    prompt: str, product: str, quantity: int, client: str | None
+) -> None:
+    parsed = fallback_parse_message(prompt)
+    assert parsed.intent == "order"
+    assert parsed.entities.product == product
+    assert parsed.entities.quantity == quantity
+    assert parsed.entities.client == client
+
+
+@pytest.mark.parametrize("prompt", ["Vreau laptopuri", "I want a cheaper laptop", "Vreau să văd catalogul"])
+def test_wish_without_a_quantity_is_not_an_order(prompt: str) -> None:
+    assert fallback_parse_message(prompt).intent != "order"

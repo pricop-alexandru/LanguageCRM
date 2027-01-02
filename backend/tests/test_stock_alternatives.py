@@ -11,12 +11,18 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import database
+from app import database, dialogue
 from app.auth import get_current_role
 from app.conversation import ConversationStore, get_conversation_store
 from app.database import DEFAULT_PRODUCT_CATEGORY, Order as DBOrder, Product as DBProduct
-from app.inventory_service import find_similar_products, load_demo_products, seed_products
+from app.inventory_service import (
+    find_product_by_name,
+    find_similar_products,
+    load_demo_products,
+    seed_products,
+)
 from app.main import app
+from app.schemas import ExtractedEntities, ParsedMessage
 from app.stock_offer import OfferChoice, StockOffer, choose_from_offer
 
 client = TestClient(app)
@@ -358,6 +364,77 @@ def test_offer_in_english(catalog: None, test_sessionmaker: sessionmaker[Session
     assert confirmed["order_record"]["quantity"] == 2
 
 
+# --- Alternatives need enough stock -------------------------------------------------
+
+
+def test_alternatives_have_at_least_the_requested_quantity(catalog: None) -> None:
+    # Monitor Dell U2723QE has 3 in stock. LG 27UL500 is close in price but has only 7.
+    payload = send('Vreau să comand 10 Monitor Dell U2723QE 27" 4K pentru Ion Popescu')
+
+    assert "Monitor LG 27UL500" not in payload["reply"]
+    for name in ('Monitor Dell P2723 27"', 'Monitor Dell P2423 24"', 'Monitor LG 24MK430H 24"'):
+        assert name in payload["reply"]
+
+
+def test_no_alternative_with_enough_stock_offers_only_the_available_quantity(catalog: None) -> None:
+    payload = send(f"Vreau să comand 100 {MX_ANYWHERE} pentru Ion Popescu")
+
+    assert "cele 2 bucăți disponibile" in payload["reply"]
+    assert MX_MASTER not in payload["reply"]
+    assert "Logitech M185" not in payload["reply"]
+
+
+def test_find_similar_products_filters_by_minimum_quantity(
+    catalog: None, test_sessionmaker: sessionmaker[Session]
+) -> None:
+    with test_sessionmaker() as db:
+        product = db.query(DBProduct).filter(DBProduct.name == MX_ANYWHERE).one()
+        names = [p.name for p in find_similar_products(db, product, min_quantity=40)]
+
+    # M185 albastru (35 in stock) is left out; the rest are closest in price first.
+    assert names == ["Mouse wireless Logitech M190", "Mouse wireless Logitech M185 gri"]
+
+
+# --- Product lookup by partial name -------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("Laptop Dell Latitude 5540", "Laptop Dell Latitude 5540"),
+        ("Dell Latitude 5540", "Laptop Dell Latitude 5540"),
+        ("latitude 5540", "Laptop Dell Latitude 5540"),
+        ("ThinkPad E14", "Laptop Lenovo ThinkPad E14 Gen 5"),
+        ("laptopuri E14", "Laptop Lenovo ThinkPad E14 Gen 5"),
+        ("Monitor Dell P2423", 'Monitor Dell P2423 24"'),
+        ("MX Master", MX_MASTER),
+    ],
+)
+def test_partial_product_name_finds_the_only_match(
+    catalog: None, test_sessionmaker: sessionmaker[Session], query: str, expected: str
+) -> None:
+    with test_sessionmaker() as db:
+        product = find_product_by_name(db, query)
+        assert product is not None and product.name == expected
+
+
+@pytest.mark.parametrize("query", ["Dell Latitude", "Laptop", "Monitor Dell", "Logitech M185", "Dell XPS 13"])
+def test_ambiguous_or_unknown_partial_name_finds_nothing(
+    catalog: None, test_sessionmaker: sessionmaker[Session], query: str
+) -> None:
+    with test_sessionmaker() as db:
+        assert find_product_by_name(db, query) is None
+
+
+def test_order_with_a_short_product_name_orders_that_product(
+    catalog: None, test_sessionmaker: sessionmaker[Session]
+) -> None:
+    payload = send("Comandă 2 Dell Latitude 5540 pentru Ion Popescu")
+
+    assert payload["order_record"]["product_name"] == "Laptop Dell Latitude 5540"
+    assert stock(test_sessionmaker, "Laptop Dell Latitude 5540") == 2
+
+
 # --- Agent flow -----------------------------------------------------------------
 
 
@@ -403,7 +480,8 @@ def test_agent_order_with_insufficient_stock_gets_the_same_offer(
         {"content": "Nu avem stoc suficient, îmi pare rău."},
     )
 
-    payload = agent_send(fake, ORDER_MX_ANYWHERE)
+    # A message the local parser cannot read as an order still reaches the agent.
+    payload = agent_send(fake, f"Pune-mi și mie {MX_ANYWHERE}, cinci bucăți, pe Ion Popescu")
 
     assert "cele 2 bucăți disponibile" in payload["reply"]
     assert MX_MASTER in payload["reply"]
@@ -417,3 +495,109 @@ def test_agent_order_with_insufficient_stock_gets_the_same_offer(
     assert len(fake.payloads) == 2
     assert confirmed["order_record"]["quantity"] == 2
     assert stock(test_sessionmaker, MX_ANYWHERE) == 0
+
+
+def test_complete_order_above_stock_is_answered_before_the_agent(
+    catalog: None, test_sessionmaker: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The agent used to check the stock and answer by itself, with no alternatives."""
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    check = {"product_name": MX_ANYWHERE}
+    fake = FakeAgent(
+        {
+            "tool_calls": [
+                {
+                    "id": "call_1",
+                    "type": "function",
+                    "function": {"name": "check_stock", "arguments": json.dumps(check)},
+                }
+            ]
+        },
+        {"content": "Avem doar 2 bucăți. Le doriți?"},
+    )
+
+    payload = agent_send(fake, ORDER_MX_ANYWHERE)
+
+    assert fake.payloads == []
+    assert payload["intent"] == "order"
+    assert "cele 2 bucăți disponibile" in payload["reply"]
+    assert MX_MASTER in payload["reply"]
+    assert stock(test_sessionmaker, MX_ANYWHERE) == 2
+
+    confirmed = agent_send(fake, MX_MASTER.split()[-2] + " 3S", payload["conversation_id"])
+
+    assert fake.payloads == []
+    assert confirmed["order_record"]["product_name"] == MX_MASTER
+    assert confirmed["order_record"]["quantity"] == 5
+
+
+def test_short_product_name_above_stock_gets_the_offer(
+    catalog: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    fake = FakeAgent()
+
+    payload = agent_send(fake, "Comandă 10 Dell Latitude 5540 pentru Ion Popescu")
+
+    assert fake.payloads == []
+    assert "Laptop Dell Latitude 5540" in payload["reply"]
+    assert "cele 4 bucăți disponibile" in payload["reply"]
+
+
+@pytest.mark.parametrize("client_answer", ["Maria Ionescu", "pentru Maria Ionescu"])
+def test_order_without_a_client_asks_for_it_after_the_offer_is_accepted(
+    catalog: None,
+    test_sessionmaker: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+    client_answer: str,
+) -> None:
+    """The agent used to answer by itself or invent a client such as "Anonim"."""
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    fake = FakeAgent()
+
+    offered = agent_send(fake, f"Vreau 5 {MX_ANYWHERE}")
+    asked = agent_send(fake, "ok, 2", offered["conversation_id"])
+    placed = agent_send(fake, client_answer, offered["conversation_id"])
+
+    assert fake.payloads == []
+    assert "cele 2 bucăți disponibile" in offered["reply"]
+    assert asked["needs_clarification"] is True
+    assert asked["missing_fields"] == ["client"]
+    assert placed["order_record"]["client_name"] == "Maria Ionescu"
+    assert placed["order_record"]["quantity"] == 2
+    assert stock(test_sessionmaker, MX_ANYWHERE) == 0
+
+
+def test_client_answer_after_an_offer_ignores_the_llm_parser(
+    catalog: None,
+    test_sessionmaker: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The LLM parser once read "pentru Ion Popescu" as a request to add a client."""
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    fake = FakeAgent()
+    monkeypatch.setattr(
+        dialogue,
+        "_parse",
+        lambda prompt, catalog: ParsedMessage(
+            intent="add_client", entities=ExtractedEntities(client="Ion Popescu")
+        ),
+    )
+
+    offered = agent_send(fake, f"Vreau 5 {MX_ANYWHERE}")
+    agent_send(fake, "da", offered["conversation_id"])
+    placed = agent_send(fake, "pentru Ion Popescu", offered["conversation_id"])
+
+    assert placed["order_record"]["client_name"] == "Ion Popescu"
+    assert placed["order_record"]["quantity"] == 2
+
+
+def test_order_within_stock_still_goes_to_the_agent(
+    catalog: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    fake = FakeAgent({"content": "Pentru ce client este comanda?"})
+
+    agent_send(fake, f"Vreau să comand 1 {MX_ANYWHERE} pentru Ion Popescu")
+
+    assert len(fake.payloads) == 1

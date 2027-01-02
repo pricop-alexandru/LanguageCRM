@@ -31,6 +31,9 @@ class PendingRequest:
     confidence: float = 1.0
     source: ParserSource = "fallback"
     attempts: int = 0
+    # Set when the server asks for the client of an accepted stock offer: the answer
+    # is handled by the deterministic flow, not by the LLM agent.
+    from_offer: bool = False
 
 
 @dataclass

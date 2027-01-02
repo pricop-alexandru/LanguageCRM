@@ -44,9 +44,18 @@ When an order asks for more than is in stock, the order is still refused and the
 unchanged, but the reply (`app/stock_offer.py`) states what is available and offers:
 
 - the **available quantity**, if it is above 0;
-- up to **3 similar products**: in stock, in the same `category`, closest in price
-  (`inventory_service.find_similar_products`). Products in the default category `Altele`
-  have no alternatives.
+- up to **3 similar products**: with at least the **requested quantity** in stock, in the
+  same `category`, closest in price (`inventory_service.find_similar_products`). Products in
+  the default category `Altele` have no alternatives.
+
+An order the local parser can read (product and quantity, e.g. `Vreau 10 Dell Latitude 5540`
+or `I want 10 ... for John Smith`) that exceeds the stock is answered by the server before
+the LLM agent runs, so the agent cannot answer it in its own words. If the order names no
+client, accepting the offer asks for one; that answer is also read by the local parser.
+
+Product names may be shortened: `Dell Latitude 5540` or `laptopuri E14` find the one catalog
+product whose name contains those words (`inventory_service.find_product_by_name`). A short
+name that matches several products (`Dell Latitude`) finds none.
 
 The offer is remembered in the conversation (in memory, like a clarification, and it
 expires with it). The next message is read before the agent or the parser:

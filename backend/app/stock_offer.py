@@ -2,8 +2,9 @@
 
 When an order fails for insufficient stock, the order is still refused and the stock
 is unchanged, but the reply offers the quantity that is available and up to three
-in-stock products of the same category, closest in price. The offer is remembered in
-the conversation (in memory only), so the next message can accept it:
+products of the same category with enough stock for the requested quantity, closest
+in price. The offer is remembered in the conversation (in memory only), so the next
+message can accept it:
 
 * "da" / "yes" orders the available quantity; "ok, 5" orders 5 of them;
 * naming one of the suggested products orders it instead;
@@ -29,7 +30,7 @@ class StockOffer:
     product: str
     requested: int
     available: int
-    client: str
+    client: str | None
     phone: str | None = None
     email: str | None = None
     alternatives: tuple[str, ...] = ()
@@ -46,7 +47,7 @@ class OfferChoice:
 def build_stock_offer(
     db: Session,
     error: InsufficientStockError,
-    client: str,
+    client: str | None,
     phone: str | None,
     email: str | None,
     locale: str,
@@ -54,7 +55,10 @@ def build_stock_offer(
     """Return the offer to remember (None if there is nothing to offer) and the reply."""
     replies = get_messages(locale)
     product = find_product_by_name(db, error.product_name)
-    alternatives = find_similar_products(db, product) if product is not None else []
+    # Only products that can fill the whole requested quantity are suggested.
+    alternatives = (
+        find_similar_products(db, product, min_quantity=error.requested) if product is not None else []
+    )
 
     parts = [
         replies["order_insufficient_stock"].format(
