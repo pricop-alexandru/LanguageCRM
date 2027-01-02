@@ -193,6 +193,13 @@ EN_PACK = LanguagePack(
             re.compile(r"\b(?:kill|murder|shoot|stab)\s+(?:you|u|him|her|them|everyone)\b"),
             re.compile(r"\byou(?:'re| are) (?:dead|going to die|gonna die)\b"),
             re.compile(r"\bi know where you (?:live|work)\b"),
+            # Physical violence: "punch you in the face", "break your legs", "beat you up".
+            re.compile(r"\b(?:punch|slap|kick|smack|headbutt)\s+(?:you|u|ya|him|her|them)\b"),
+            re.compile(
+                r"\b(?:break|smash|bash|bust)\s+(?:your|ur|his|her|their)\s+"
+                r"(?:face|head|legs?|arms?|neck|nose|teeth|jaw|skull|bones|car|windows)\b"
+            ),
+            re.compile(r"\b(?:beat|kick)\s+(?:you|u|ya|him|her|them|your|ur)\s*(?:the (?:hell|shit) )?(?:up|ass|butt)\b"),
             re.compile(r"\b(?:bomb|explosives?)\b.{0,40}\b(?:office|store|shop|building|warehouse|plant)\b"),
         ),
         "sexual": (

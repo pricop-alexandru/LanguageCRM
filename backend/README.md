@@ -114,11 +114,11 @@ database and are not kept in the chat history. The response has `intent: "blocke
    characters 3 times within 2 minutes, one word repeated 8 times in a row, or a long run of
    one character). If a rule blocks the message, Claude is not called.
 2. **Claude (optional):** when `ANTHROPIC_API_KEY` is set, the remaining messages are
-   classified by Claude (`ANTHROPIC_MODERATION_MODEL`, default `claude-opus-5-5`) through the
+   classified by Claude (`ANTHROPIC_MODERATION_MODEL`, default `claude-sonnet-5-5`) through the
    official `anthropic` SDK, with a JSON-schema answer `{"harmful", "category"}` and
    `effort: "low"`. The message is passed as data inside `<message>` tags; phone numbers,
    emails and 6-digit one-time codes are masked first. A refusal counts as harmful. On a
-   timeout (5 s, no retries), an API error or an incomplete answer, the rules' verdict stands.
+   timeout (15 s, no retries), an API error or an incomplete answer, the rules' verdict stands.
 
    ```bash
    ANTHROPIC_API_KEY=...   # in .env; https://platform.claude.com

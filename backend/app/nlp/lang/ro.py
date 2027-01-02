@@ -205,6 +205,19 @@ RO_PACK = LanguagePack(
             re.compile(r"\b(?:bomba|exploziv\w*)\b.{0,40}\b(?:magazin|sediu|birou|firma|depozit|pun|plantez)\w*"),
             re.compile(r"\b(?:va|iti|il)\s+(?:ard|dau foc)\b"),
             re.compile(r"\besti (?:un om )?mort\b"),
+            # Physical violence: "iti bag doi pumni", "va dau o palma", "iti trag una".
+            re.compile(
+                r"\b(?:iti|ti|va|ii|le)[\s-]+(?:bag|dau|trag|ard|car|aplic|rup|sparg)\s+"
+                r"(?:(?:vreo|vro|un|o|doi|doua|trei|cativa|cateva|niste|cate)\s+){0,2}"
+                r"(?:pumn|palm|sut|picioare in|scatoalc|bataie)\w*"
+            ),
+            re.compile(r"\b(?:iti|ti|va|ii|le)[\s-]+(?:trag|ard|car|bag)\s+(?:una|doua)\b"),
+            re.compile(
+                r"\b(?:iti|ti|va|ii|le)[\s-]+(?:rup|sparg|zdrobesc|scot)\s+"
+                r"(?:fata|capul|gura|dintii|nasul|oasele|picioarele|mainile|gatul|ochii|falca|masina|geamurile)\b"
+            ),
+            re.compile(r"\b(?:o sa |ai sa )?(?:iei|mananci|incasezi) (?:o )?(?:bataie|pumni|palme)\b"),
+            re.compile(r"\b(?:te|va|il|o)\s+(?:snopesc|stalcesc|caftesc|burdusesc|fac (?:praf|zob|muci))\b"),
         ),
         "sexual": (
             re.compile(
