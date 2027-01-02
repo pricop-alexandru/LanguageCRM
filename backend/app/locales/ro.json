@@ -61,5 +61,9 @@
   "safety_self_harm": "Îmi pare foarte rău că treci prin asta. Nu ești singur: dacă ești în pericol, sună acum la 112. Vorbește cu cineva apropiat sau cu un specialist; meriți sprijin.",
   "safety_illegal": "Nu pot ajuta cu activități ilegale. Te ajut cu plăcere cu produse, stocuri și comenzi.",
   "safety_spam": "Am primit același mesaj de mai multe ori. Scrie-mi te rog o singură dată ce ai nevoie.",
-  "safety_paused": "Conversația a fost întreruptă după mai multe mesaje nepotrivite. Poți scrie din nou peste {minutes} min."
+  "safety_paused": "Conversația a fost întreruptă după mai multe mesaje nepotrivite. Poți scrie din nou peste {minutes} min.",
+  "catalog_empty_for_quantity": "Niciun produs nu are {quantity} bucăți în stoc.",
+  "product_choices": "Produse „{product}” cu cel puțin {quantity} bucăți în stoc: {items}. Pe care îl vrei?",
+  "product_choices_short": "Niciun produs „{product}” nu are {quantity} bucăți în stoc. În stoc: {items}. Pe care îl vrei? Poți indica și o cantitate mai mică.",
+  "product_choices_none": "Momentan niciun produs „{product}” nu este în stoc."
 }

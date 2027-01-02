@@ -62,7 +62,9 @@ RO_PACK = LanguagePack(
         re.IGNORECASE,
     ),
     order_keywords=re.compile(
-        r"\b(comand(?:a|am)?|vreau\s+sa\s+(?:comand|cumpar|iau)|as\s+dori\s+sa\s+(?:comand|cumpar)|creeaza\s+(?:o\s+)?comanda|adauga\s+(?:o\s+)?comanda|cumpar(?:a)?|plaseaza\s+(?:o\s+)?comanda)\b",
+        r"\b(comand(?:a|am)?|vreau\s+sa\s+(?:comand|cumpar|iau)|as\s+dori\s+sa\s+(?:comand|cumpar)|creeaza\s+(?:o\s+)?comanda|adauga\s+(?:o\s+)?comanda|cumpar(?:a)?|plaseaza\s+(?:o\s+)?comanda|"
+        # "vreau 10 ...", "as vrea 3 ...": a wish followed by a quantity is an order.
+        r"(?:vreau|as\s+vrea|imi\s+trebuie|am\s+nevoie\s+de|dati-mi|da-mi)\s+(?=\d))\b",
         re.IGNORECASE,
     ),
     conflict_question_token="cate",

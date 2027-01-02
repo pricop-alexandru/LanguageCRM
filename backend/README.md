@@ -44,9 +44,29 @@ When an order asks for more than is in stock, the order is still refused and the
 unchanged, but the reply (`app/stock_offer.py`) states what is available and offers:
 
 - the **available quantity**, if it is above 0;
-- up to **3 similar products**: in stock, in the same `category`, closest in price
-  (`inventory_service.find_similar_products`). Products in the default category `Altele`
-  have no alternatives.
+- up to **3 similar products**: with at least the **requested quantity** in stock, in the
+  same `category`, closest in price (`inventory_service.find_similar_products`). Products in
+  the default category `Altele` have no alternatives.
+
+An order the local parser can read (product and quantity, e.g. `Vreau 10 Dell Latitude 5540`
+or `I want 10 ... for John Smith`) that exceeds the stock is answered by the server before
+the LLM agent runs, so the agent cannot answer it in its own words. If the order names no
+client, accepting the offer asks for one; that answer is also read by the local parser.
+
+An order for a kind of product (`I want 5 laptops`, `Vreau 5 laptopuri`) lists only the
+products whose name or category matches and that have at least that quantity in stock
+(`inventory_service.find_matching_products`); if none has enough, it lists those in stock.
+The quantity and client are remembered: asking `what laptops do you have?` repeats the same
+list, and naming one of them continues the order. The answer is matched against the listed
+products only (`inventory_service.match_choice`): filler words such as `I want the` are
+ignored, so `I want the e16 gen 1` picks the ThinkPad E16; an unclear answer (`the
+ThinkPad`) lists the products again. A product that cannot fill the quantity
+gets the stock offer at once. The agent's `list_products` tool takes an optional
+`min_quantity` for the same filter.
+
+Product names may be shortened: `Dell Latitude 5540` or `laptopuri E14` find the one catalog
+product whose name contains those words (`inventory_service.find_product_by_name`). A short
+name that matches several products (`Dell Latitude`) finds none.
 
 The offer is remembered in the conversation (in memory, like a clarification, and it
 expires with it). The next message is read before the agent or the parser:

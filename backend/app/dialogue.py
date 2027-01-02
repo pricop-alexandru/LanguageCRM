@@ -24,7 +24,15 @@ from app.auth import StaffRole, issue_role_token, verify_totp
 from app.client_service import ClientIdentityConflictError, resolve_or_create_client
 from app.conversation import ConversationState, ConversationStore, PendingRequest
 from app.history_service import STAFF_ROLES, order_history_reply, with_recommendations
-from app.inventory_service import list_product_names, list_products_reply, stock_query_reply
+from app.inventory_service import (
+    catalog_items,
+    find_matching_products,
+    find_product_by_name,
+    match_choice,
+    list_product_names,
+    list_products_reply,
+    stock_query_reply,
+)
 from app.locales import DEFAULT_LOCALE, detect_locale, get_messages, normalize_locale
 from app.nlp.contact import extract_email, extract_phone, strip_contact_details
 from app.nlp.fallback import (
@@ -33,6 +41,7 @@ from app.nlp.fallback import (
     extract_client_name,
     extract_order_history_client,
     extract_slot_answer,
+    fallback_parse_message,
     is_cancel_request,
 )
 from app.nlp.normalizer import strip_diacritics
@@ -517,13 +526,32 @@ def _continue(
         return _drop_pending(prompt, state, "clarification_cancelled", locale)
 
     missing_at_start = missing_slots(pending.intent, pending.entities)
-    parsed = _parse(prompt, catalog_products)
+    # The client asked for after a stock offer is read locally: the LLM parser may take
+    # "pentru Ion Popescu" for a request to add a client.
+    parsed = (
+        fallback_parse_message(prompt)
+        if pending.server_led
+        else _parse(prompt, catalog_products)
+    )
 
     if pending.intent == "add_client":
         if parsed.intent in ("order", "stock_query"):
             # The user moved on to another request: it replaces the pending client.
             return _start(prompt, state, parsed, locale, db, role)
         return _continue_add_client(prompt, state, parsed, locale, db)
+
+    if pending.choices and parsed.intent in ("list_products", "stock_query") and (
+        not parsed.entities.product or find_product_by_name(db, parsed.entities.product) is None
+    ):
+        # "What laptops do you have?" after "I want 5 laptops": repeat the products with
+        # enough stock instead of the whole catalog.
+        return _response(
+            prompt,
+            "list_products",
+            pending.entities,
+            _product_choices_reply(db, pending, locale),
+            missing=missing_at_start,
+        )
 
     if parsed.intent == "list_products":
         # Answer with the product catalog while preserving the pending clarification.
@@ -559,6 +587,9 @@ def _continue(
     still_missing = missing_slots(pending.intent, pending.entities)
     # Phone digits must never be read as a quantity.
     quantity, product = extract_slot_answer(strip_contact_details(prompt), still_missing)
+    if pending.choices and "product" in still_missing:
+        # Only one of the suggested products can be chosen; filler words are ignored.
+        product = match_choice(strip_contact_details(prompt), pending.choices)
     pending.entities = _merge(
         pending.entities, ExtractedEntities(product=product, quantity=quantity)
     )
@@ -572,6 +603,28 @@ def _continue(
         allow_bare_name="product" not in still_missing,
         expect_name=only_client_missing and parsed.intent not in REQUIRED_SLOTS,
     )
+
+    if pending.choices and product:
+        # A product picked from the suggestions of a generic order ("5 laptops").
+        chosen = find_product_by_name(db, product)
+        if chosen is not None:
+            pending.entities.product = chosen.name
+            wanted = pending.entities.quantity or 1
+            if chosen.stock_quantity < wanted:
+                # It cannot fill the order: offer what is available before asking more.
+                state.pending = None
+                error = InsufficientStockError(
+                    product_name=chosen.name, available=chosen.stock_quantity, requested=wanted
+                )
+                state.stock_offer, reply = build_stock_offer(
+                    db,
+                    error,
+                    pending.entities.client,
+                    pending.entities.phone,
+                    pending.entities.email,
+                    locale,
+                )
+                return _response(prompt, "order", pending.entities, reply)
 
     missing = missing_slots(pending.intent, pending.entities)
     if not missing:
@@ -591,6 +644,15 @@ def _continue(
         if pending.attempts >= MAX_CLARIFICATION_ATTEMPTS:
             return _drop_pending(prompt, state, "clarification_abandoned", locale)
 
+    if pending.choices and "product" in missing:
+        # The answer named none (or several) of the suggestions: list them again.
+        return _response(
+            prompt,
+            "order",
+            pending.entities,
+            _product_choices_reply(db, pending, locale),
+            missing=missing,
+        )
     return _ask(prompt, pending, locale)
 
 
@@ -760,6 +822,21 @@ def _accept_stock_offer(
     choice = choose_from_offer(prompt, offer)
     if choice is None:
         return None
+    if offer.client is None:
+        # The order named no client: ask for it before placing the chosen order.
+        state.pending = PendingRequest(
+            intent="order",
+            entities=ExtractedEntities(
+                product=choice.product,
+                quantity=choice.quantity,
+                phone=offer.phone,
+                email=offer.email,
+            ),
+            server_led=True,
+        )
+        response = _ask(prompt, state.pending, locale)
+        _remember_exchange(state, prompt, response.reply)
+        return response
     order = ParsedMessage(
         intent="order",
         entities=ExtractedEntities(
@@ -771,12 +848,130 @@ def _accept_stock_offer(
         ),
     )
     response = _place_order(prompt, order, locale, db, state)
-    # Keep the agent's history in step with what happened outside it.
+    _remember_exchange(state, prompt, response.reply)
+    return response
+
+
+def _remember_exchange(state: ConversationState, prompt: str, reply: str) -> None:
+    """Keep the agent's history in step with a turn answered outside it."""
     vault = ContactVault(state.contact_vault)
     state.messages.append({"role": "user", "content": vault.mask(prompt)})
-    state.messages.append({"role": "assistant", "content": vault.mask(response.reply)})
+    state.messages.append({"role": "assistant", "content": vault.mask(reply)})
     state.messages = state.messages[-MAX_HISTORY_MESSAGES:]
-    return response
+
+
+def _short_stock_order(
+    prompt: str, state: ConversationState, locale: str, db: Session
+) -> CommandResponse | None:
+    """Answer an order for more than is in stock with the server's offer (US-13), else None.
+
+    The message is parsed locally, before the LLM agent: the agent tends to check the
+    stock and write its own answer, without the alternatives and without an offer that
+    the next message can accept (or, without a client, it invents one). Orders that fit
+    the stock, or that miss the product or quantity, are left to the usual flow. Without
+    a client, accepting the offer asks for one.
+    """
+    if state.pending is not None:
+        return None
+    parsed = fallback_parse_message(prompt)
+    if parsed.intent != "order" or not parsed.entities.product or not parsed.entities.quantity:
+        return None
+    product = find_product_by_name(db, parsed.entities.product)
+    quantity = parsed.entities.quantity
+    if product is None or product.stock_quantity >= quantity:
+        return None
+    phone = parsed.entities.phone or extract_phone(prompt)[0]
+    email = parsed.entities.email or extract_email(prompt)[0]
+    entities = parsed.entities.model_copy(
+        update={
+            "product": product.name,
+            "client": parsed.entities.client or state.client,
+            "phone": phone,
+            "email": email,
+        }
+    )
+    error = InsufficientStockError(
+        product_name=product.name, available=product.stock_quantity, requested=quantity
+    )
+    state.stock_offer, reply = build_stock_offer(
+        db, error, entities.client, phone, email, locale
+    )
+    _remember_exchange(state, prompt, reply)
+    return _response(prompt, "order", entities, reply, confidence=parsed.confidence)
+
+
+def _product_choices_reply(db: Session, pending: PendingRequest, locale: str) -> str:
+    """List the products of a generic order ("5 laptops") against the current stock."""
+    replies = get_messages(locale)
+    quantity = pending.entities.quantity or 1
+    query = pending.product_query or ""
+    matches = [p for p in find_matching_products(db, query) if p.stock_quantity > 0]
+    enough = [p for p in matches if p.stock_quantity >= quantity]
+    if enough:
+        return replies["product_choices"].format(
+            product=query, quantity=quantity, items=catalog_items(enough, locale)
+        )
+    if matches:
+        return replies["product_choices_short"].format(
+            product=query, quantity=quantity, items=catalog_items(matches, locale)
+        )
+    return replies["product_choices_none"].format(product=query)
+
+
+def _generic_order(
+    prompt: str, state: ConversationState, locale: str, db: Session
+) -> CommandResponse | None:
+    """Suggest products for an order that names a kind of product, not one product.
+
+    For "I want 5 laptops", only the laptops with at least 5 units in stock are
+    suggested (or, if none has enough, the laptops in stock). The quantity and client
+    are remembered, and the answer is handled by the deterministic flow, not the agent.
+    """
+    if state.pending is not None:
+        return None
+    parsed = fallback_parse_message(prompt)
+    query = parsed.entities.product
+    quantity = parsed.entities.quantity
+    if parsed.intent != "order" or not query or not quantity:
+        return None
+    if find_product_by_name(db, query) is not None:
+        return None
+    matches = find_matching_products(db, query)
+    if len(matches) < 2:
+        return None
+    phone = parsed.entities.phone or extract_phone(prompt)[0]
+    email = parsed.entities.email or extract_email(prompt)[0]
+    if parsed.entities.client:
+        state.client = parsed.entities.client
+    entities = ExtractedEntities(
+        quantity=quantity,
+        client=parsed.entities.client or state.client,
+        phone=phone,
+        email=email,
+    )
+    pending = PendingRequest(
+        intent="order",
+        entities=entities,
+        confidence=parsed.confidence,
+        server_led=True,
+        product_query=query,
+    )
+    reply = _product_choices_reply(db, pending, locale)
+    in_stock = [p for p in matches if p.stock_quantity > 0]
+    enough = [p for p in in_stock if p.stock_quantity >= quantity]
+    if in_stock:
+        # Remember exactly the products the reply lists, so a short answer picks among them.
+        pending.choices = tuple(p.name for p in (enough or in_stock))
+        state.pending = pending
+    _remember_exchange(state, prompt, reply)
+    return _response(
+        prompt,
+        "order",
+        entities,
+        reply,
+        confidence=parsed.confidence,
+        missing=missing_slots("order", entities) if in_stock else None,
+    )
 
 
 def _order_history(
@@ -868,11 +1063,23 @@ def handle_turn(
     if history_response is not None:
         return finish(history_response)
 
+    short_stock_response = _short_stock_order(prompt, state, resolved_locale, db)
+    if short_stock_response is not None:
+        return finish(short_stock_response)
+
+    generic_order_response = _generic_order(prompt, state, resolved_locale, db)
+    if generic_order_response is not None:
+        return finish(generic_order_response)
+
+    catalog_products = list_product_names(db)
+    if state.pending is not None and state.pending.server_led:
+        response = _continue(prompt, state, resolved_locale, db, catalog_products, role=role)
+        _remember_exchange(state, prompt, response.reply)
+        return finish(response)
+
     agent_response = run_agent_turn(prompt, state, db, role=role, locale=resolved_locale)
     if agent_response is not None:
         return finish(agent_response)
-
-    catalog_products = list_product_names(db)
 
     if state.pending is not None:
         response = _continue(

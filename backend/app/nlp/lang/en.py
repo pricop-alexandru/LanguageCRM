@@ -61,7 +61,9 @@ EN_PACK = LanguagePack(
         re.IGNORECASE,
     ),
     order_keywords=re.compile(
-        r"\b(order|buy|purchase|want\s+to\s+(?:order|buy)|would\s+like\s+to\s+(?:order|buy)|create\s+(?:an\s+)?order|place\s+(?:an\s+)?order)\b",
+        r"\b(order|buy|purchase|want\s+to\s+(?:order|buy)|would\s+like\s+to\s+(?:order|buy)|create\s+(?:an\s+)?order|place\s+(?:an\s+)?order|"
+        # "I want 10 ...", "I need 3 ...": a wish followed by a quantity is an order.
+        r"(?:i\s+want|i\s+need|i'?d\s+like|give\s+me)\s+(?=\d))\b",
         re.IGNORECASE,
     ),
     conflict_question_token="how many",
