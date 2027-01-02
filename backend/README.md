@@ -118,7 +118,7 @@ database and are not kept in the chat history. The response has `intent: "blocke
    official `anthropic` SDK, with a JSON-schema answer `{"harmful", "category"}` and
    `effort: "low"`. The message is passed as data inside `<message>` tags; phone numbers,
    emails and 6-digit one-time codes are masked first. A refusal counts as harmful. On a
-   timeout (5 s, no retries), an API error or an incomplete answer, the rules' verdict stands.
+   timeout (15 s, no retries), an API error or an incomplete answer, the rules' verdict stands.
 
    ```bash
    ANTHROPIC_API_KEY=...   # in .env; https://platform.claude.com

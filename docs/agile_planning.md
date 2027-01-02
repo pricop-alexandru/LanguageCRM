@@ -231,7 +231,7 @@ Prioritățile sunt exprimate prin etichetele `p/high`, `p/medium` și `p/low`:
 
 - [ ] Fiecare mesaj trimis la `POST /api/command` trece printr-un filtru de siguranță **înainte** de parser, agentul LLM sau orice tool.
 - [ ] Categorii detectate: amenințări și violență, hărțuire și discurs instigator la ură, conținut sexual explicit, autovătămare, solicitări de activități ilegale, spam/abuz (ex. același mesaj repetat).
-- [ ] Filtrul are o componentă deterministă (reguli RO/EN în `app/nlp/lang/`) care rulează prima; dacă ea blochează mesajul, Claude nu mai este apelat. Când `ANTHROPIC_API_KEY` este configurată, Claude (`claude-opus-5-5`, configurabil prin `ANTHROPIC_MODERATION_MODEL`) clasifică restul mesajelor, cu telefonul și emailul mascate; la timeout (5 s) sau eroare rămâne verdictul regulilor.
+- [ ] Filtrul are o componentă deterministă (reguli RO/EN în `app/nlp/lang/`) care rulează prima; dacă ea blochează mesajul, Claude nu mai este apelat. Când `ANTHROPIC_API_KEY` este configurată, Claude (`claude-opus-5-5`, configurabil prin `ANTHROPIC_MODERATION_MODEL`) clasifică restul mesajelor, cu telefonul și emailul mascate; la timeout (15 s) sau eroare rămâne verdictul regulilor.
 - [ ] Mesajele blocate primesc un răspuns politicos, localizat (`locales/ro.json`, `locales/en.json`), nu sunt trimise către LLM, nu modifică baza de date și nu sunt păstrate în istoricul conversației.
 - [ ] Pentru autovătămare, răspunsul este empatic și indică o sursă de ajutor (ex. 112), nu un refuz sec.
 - [ ] Răspunsul API semnalează blocarea (`intent: "blocked"` și `safety_category`), pentru a putea fi afișată în UI.
