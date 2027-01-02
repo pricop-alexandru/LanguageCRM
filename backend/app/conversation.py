@@ -31,9 +31,14 @@ class PendingRequest:
     confidence: float = 1.0
     source: ParserSource = "fallback"
     attempts: int = 0
-    # Set when the server asks for the client of an accepted stock offer: the answer
-    # is handled by the deterministic flow, not by the LLM agent.
-    from_offer: bool = False
+    # Set when the server itself asked the question (the client of an accepted stock
+    # offer, or which product to order): the answer is handled by the deterministic
+    # flow, not by the LLM agent.
+    server_led: bool = False
+    # Products suggested for a generic order ("5 laptops"), all with enough stock.
+    choices: tuple[str, ...] = ()
+    # The generic product name the user asked for ("laptops").
+    product_query: str | None = None
 
 
 @dataclass

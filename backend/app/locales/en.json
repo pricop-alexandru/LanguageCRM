@@ -61,5 +61,9 @@
   "safety_self_harm": "I'm really sorry you're going through this. You are not alone: if you are in danger, call 112 now. Please talk to someone you trust or to a professional; you deserve support.",
   "safety_illegal": "I can't help with illegal activities. I'm happy to help with products, stock and orders.",
   "safety_spam": "I've received the same message several times. Please tell me once what you need.",
-  "safety_paused": "This conversation has been paused after several inappropriate messages. You can write again in {minutes} min."
+  "safety_paused": "This conversation has been paused after several inappropriate messages. You can write again in {minutes} min.",
+  "catalog_empty_for_quantity": "No product has {quantity} units in stock.",
+  "product_choices": "Products matching “{product}” with at least {quantity} units in stock: {items}. Which one would you like?",
+  "product_choices_short": "No product matching “{product}” has {quantity} units in stock. In stock: {items}. Which one would you like? You can also give a smaller quantity.",
+  "product_choices_none": "No product matching “{product}” is in stock right now."
 }

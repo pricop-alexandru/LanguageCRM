@@ -53,6 +53,14 @@ or `I want 10 ... for John Smith`) that exceeds the stock is answered by the ser
 the LLM agent runs, so the agent cannot answer it in its own words. If the order names no
 client, accepting the offer asks for one; that answer is also read by the local parser.
 
+An order for a kind of product (`I want 5 laptops`, `Vreau 5 laptopuri`) lists only the
+products whose name or category matches and that have at least that quantity in stock
+(`inventory_service.find_matching_products`); if none has enough, it lists those in stock.
+The quantity and client are remembered: asking `what laptops do you have?` repeats the same
+list, and naming one of them continues the order. A product that cannot fill the quantity
+gets the stock offer at once. The agent's `list_products` tool takes an optional
+`min_quantity` for the same filter.
+
 Product names may be shortened: `Dell Latitude 5540` or `laptopuri E14` find the one catalog
 product whose name contains those words (`inventory_service.find_product_by_name`). A short
 name that matches several products (`Dell Latitude`) finds none.

@@ -162,6 +162,36 @@ def find_product_by_name(db: Session, product_name: str) -> Product | None:
     return partial[0] if len(partial) == 1 else None
 
 
+def find_matching_products(db: Session, query: str) -> list[Product]:
+    """Return the products whose name or category contains every word of ``query``.
+
+    Used for generic requests such as "laptops" or "mouse-uri"; catalog order.
+    """
+    words = _WORD.findall(normalize_name(query))
+    if not words:
+        return []
+    products = db.query(Product).order_by(Product.id.asc()).all()
+    return [
+        p
+        for p in products
+        if _tokens_contained(words, _WORD.findall(p.normalized_name))
+        or _tokens_contained(words, _WORD.findall(normalize_name(p.category or "")))
+    ]
+
+
+def catalog_items(products: list[Product], locale: str) -> str:
+    """Format products as "name (N units, price RON)", comma separated."""
+    replies = get_messages(locale)
+    return ", ".join(
+        replies["catalog_item"].format(
+            product=p.name,
+            quantity=p.stock_quantity,
+            price=f"{float(p.price or 0.0):.2f}",
+        )
+        for p in products
+    )
+
+
 def find_similar_products(
     db: Session, product: Product, limit: int = MAX_ALTERNATIVES, min_quantity: int = 1
 ) -> list[Product]:
@@ -192,21 +222,21 @@ def list_product_names(db: Session) -> list[str]:
     return [name for (name,) in db.query(Product.name).order_by(Product.id.asc()).all()]
 
 
-def list_products_reply(db: Session, locale: str) -> str:
-    """Return a localized summary of all products currently in the catalog."""
-    products = db.query(Product).order_by(Product.id.asc()).all()
+def list_products_reply(db: Session, locale: str, min_quantity: int | None = None) -> str:
+    """Return a localized summary of the catalog.
+
+    With ``min_quantity``, only products with at least that many units in stock.
+    """
+    query = db.query(Product)
+    if min_quantity is not None:
+        query = query.filter(Product.stock_quantity >= min_quantity)
+    products = query.order_by(Product.id.asc()).all()
     replies = get_messages(locale)
     if not products:
+        if min_quantity is not None:
+            return replies["catalog_empty_for_quantity"].format(quantity=min_quantity)
         return replies["catalog_empty"]
-    items = ", ".join(
-        replies["catalog_item"].format(
-            product=p.name,
-            quantity=p.stock_quantity,
-            price=f"{float(p.price or 0.0):.2f}",
-        )
-        for p in products
-    )
-    return replies["catalog_list"].format(items=items)
+    return replies["catalog_list"].format(items=catalog_items(products, locale))
 
 
 def stock_query_reply(db: Session, product_name: str, locale: str) -> str:

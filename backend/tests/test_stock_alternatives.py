@@ -13,9 +13,11 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app import database, dialogue
 from app.auth import get_current_role
-from app.conversation import ConversationStore, get_conversation_store
+from app.agent import _execute_tool
+from app.conversation import ConversationState, ConversationStore, get_conversation_store
 from app.database import DEFAULT_PRODUCT_CATEGORY, Order as DBOrder, Product as DBProduct
 from app.inventory_service import (
+    find_matching_products,
     find_product_by_name,
     find_similar_products,
     load_demo_products,
@@ -601,3 +603,136 @@ def test_order_within_stock_still_goes_to_the_agent(
     agent_send(fake, f"Vreau să comand 1 {MX_ANYWHERE} pentru Ion Popescu")
 
     assert len(fake.payloads) == 1
+
+
+# --- Generic orders ("I want 5 laptops") -----------------------------------------
+
+LAPTOPS_WITH_5 = [
+    "Laptop Lenovo ThinkPad E14 Gen 5",  # 12
+    "Laptop Lenovo ThinkPad E16 Gen 1",  # 8
+    "Laptop Lenovo ThinkPad T14 Gen 4",  # 5
+    "Laptop Dell Latitude 5440",  # 10
+]
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("laptops", 6),
+        ("laptopuri", 6),
+        ("mouse-uri", 5),
+        ("monitors", 6),
+        ("imprimante", 0),
+    ],
+)
+def test_find_matching_products_by_name_or_category(
+    catalog: None, test_sessionmaker: sessionmaker[Session], query: str, expected: int
+) -> None:
+    with test_sessionmaker() as db:
+        assert len(find_matching_products(db, query)) == expected
+
+
+def test_generic_order_suggests_only_products_with_enough_stock(
+    catalog: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    fake = FakeAgent()
+
+    payload = agent_send(fake, "Vreau 5 laptopuri")
+
+    assert fake.payloads == []
+    assert payload["missing_fields"] == ["product", "client"]
+    for name in LAPTOPS_WITH_5:
+        assert name in payload["reply"]
+    assert "Dell Latitude 5540" not in payload["reply"]  # 4 in stock
+    assert "HP ProBook" not in payload["reply"]  # out of stock
+
+
+def test_asking_what_is_available_repeats_the_filtered_choices(
+    catalog: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    fake = FakeAgent()
+
+    first = agent_send(fake, "Vreau 5 laptopuri")
+    listed = agent_send(fake, "ce laptopuri aveți?", first["conversation_id"])
+
+    assert fake.payloads == []
+    assert listed["reply"] == first["reply"]
+    assert "Dell Latitude 5540" not in listed["reply"]
+
+
+def test_generic_order_then_product_then_client_places_the_order(
+    catalog: None, test_sessionmaker: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    fake = FakeAgent()
+
+    first = send("I want 5 laptops", locale="en")
+    asked = send("ThinkPad E14", first["conversation_id"], locale="en")
+    with patch("httpx.Client") as http:
+        http.return_value.__enter__.return_value.post.side_effect = fake.post
+        placed = send("John Smith", first["conversation_id"], locale="en")
+
+    assert "Laptop Lenovo ThinkPad E14 Gen 5" in asked["reply"]  # the catalog name
+    assert asked["missing_fields"] == ["client"]
+    assert placed["order_record"]["client_name"] == "John Smith"
+    assert placed["order_record"]["product_name"] == "Laptop Lenovo ThinkPad E14 Gen 5"
+    assert placed["order_record"]["quantity"] == 5
+    assert stock(test_sessionmaker, "Laptop Lenovo ThinkPad E14 Gen 5") == 7
+
+
+def test_client_named_with_a_generic_order_is_not_asked_again(
+    catalog: None, test_sessionmaker: sessionmaker[Session]
+) -> None:
+    first = send("Vreau 5 laptopuri pentru Ion Popescu")
+    placed = send("Dell Latitude 5440", first["conversation_id"])
+
+    assert first["missing_fields"] == ["product"]
+    assert placed["order_record"]["client_name"] == "Ion Popescu"
+    assert placed["order_record"]["product_name"] == "Laptop Dell Latitude 5440"
+    assert stock(test_sessionmaker, "Laptop Dell Latitude 5440") == 5
+
+
+def test_generic_order_above_every_stock_lists_what_is_in_stock(
+    catalog: None, test_sessionmaker: sessionmaker[Session]
+) -> None:
+    first = send("Vreau 15 laptopuri")
+    chosen = send("ThinkPad E14", first["conversation_id"])
+    accepted = send("da", first["conversation_id"])
+    placed = send("Ion Popescu", first["conversation_id"])
+
+    assert "nu are 15 bucăți" in first["reply"]
+    assert "Dell Latitude 5540" in first["reply"]
+    assert "HP ProBook" not in first["reply"]
+    # The chosen product cannot fill the order: the stock offer comes before the client.
+    assert "disponibile doar 12 bucăți" in chosen["reply"]
+    assert accepted["missing_fields"] == ["client"]
+    assert placed["order_record"]["quantity"] == 12
+    assert stock(test_sessionmaker, "Laptop Lenovo ThinkPad E14 Gen 5") == 0
+
+
+def test_generic_order_with_nothing_in_stock_keeps_no_pending_order(
+    catalog: None, test_sessionmaker: sessionmaker[Session]
+) -> None:
+    with test_sessionmaker() as db:
+        for product in db.query(DBProduct).filter(DBProduct.category == "Laptopuri"):
+            product.stock_quantity = 0
+        db.commit()
+
+    payload = send("Vreau 5 laptopuri")
+
+    assert payload["reply"] == "Momentan niciun produs „laptopuri” nu este în stoc."
+    assert payload["missing_fields"] == []
+
+
+def test_agent_list_products_can_filter_by_minimum_quantity(
+    catalog: None, test_sessionmaker: sessionmaker[Session]
+) -> None:
+    with test_sessionmaker() as db:
+        result = _execute_tool("list_products", {"min_quantity": 40}, db, ConversationState())
+
+    products = result.output["products"]
+    assert products
+    assert all(p["stock_quantity"] >= 40 for p in products)
+    assert result.reply is not None and "Laptop" not in result.reply

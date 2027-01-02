@@ -69,6 +69,8 @@ SYSTEM_PROMPT = (
     "a client's past orders (get_order_history).\n"
     "- NEVER invent products, stock counts, prices, or order numbers. Always call the appropriate tool "
     "and only state numbers that appear in tool results.\n"
+    "- When the user wants a number of units without naming one product (e.g. '5 laptops'), call "
+    "list_products with min_quantity set to that number and suggest only those products.\n"
     "- To order, call place_order directly; do not call check_stock first. place_order checks the stock "
     "itself and, if there is not enough, the server answers the user with the available quantity and "
     "alternatives.\n"
@@ -117,7 +119,8 @@ class _ToolArguments(BaseModel):
 
 
 class ListProductsArguments(_ToolArguments):
-    pass
+    # Only products with at least this many units in stock (for "I want 5 laptops").
+    min_quantity: int | None = Field(default=None, ge=1)
 
 
 class CheckStockArguments(_ToolArguments):
@@ -197,8 +200,19 @@ TOOLS: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "list_products",
-            "description": "List all products in the catalog with their current stock quantity and unit price in RON.",
-            "parameters": {"type": "object", "properties": {}},
+            "description": (
+                "List the products in the catalog with their current stock quantity and unit price in RON. "
+                "Pass min_quantity to list only products with at least that many units in stock."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "min_quantity": {
+                        "type": "integer",
+                        "description": "Optional: only products with at least this many units in stock.",
+                    }
+                },
+            },
         },
     },
     {
@@ -320,7 +334,10 @@ def _execute_tool(
         return ToolResult({"ok": False, "error": "invalid_arguments", "fields": fields}, intent)
 
     if isinstance(args, ListProductsArguments):
-        products = db.query(Product).order_by(Product.id.asc()).all()
+        product_query = db.query(Product)
+        if args.min_quantity is not None:
+            product_query = product_query.filter(Product.stock_quantity >= args.min_quantity)
+        products = product_query.order_by(Product.id.asc()).all()
         return ToolResult(
             {
                 "products": [
@@ -333,7 +350,7 @@ def _execute_tool(
                 ]
             },
             intent,
-            reply=list_products_reply(db, locale),
+            reply=list_products_reply(db, locale, args.min_quantity),
         )
 
     if isinstance(args, CheckStockArguments):

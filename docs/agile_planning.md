@@ -397,6 +397,7 @@ Prioritățile sunt exprimate prin etichetele `p/high`, `p/medium` și `p/low`:
 - [ ] Comanda nu este creată când stocul este insuficient.
 - [ ] Chatbotul comunică disponibilul curent.
 - [ ] Chatbotul propune cantitatea disponibilă (dacă este mai mare decât 0) și până la 3 produse similare: cu stoc cel puțin egal cu cantitatea cerută, din aceeași categorie, cele mai apropiate ca preț.
+- [ ] La o comandă pentru un tip de produs (ex. „Vreau 5 laptopuri”), chatbotul propune doar produsele potrivite cu stoc de cel puțin cantitatea cerută (sau, dacă niciunul nu are destul, pe cele din stoc); întrebarea „ce laptopuri aveți?” repetă aceeași listă.
 - [ ] Produsul poate fi numit prescurtat (ex. „Dell Latitude 5540”), dacă numele scurt se potrivește unui singur produs din catalog.
 - [ ] Fiecare produs are o categorie; categoria este obligatorie la adăugarea unui produs și apare în tabelul de stocuri.
 - [ ] Răspunsul „da” (sau „ok, N”) plasează comanda pentru cantitatea disponibilă (sau N), iar numele unui produs propus îl comandă pe acesta; orice alt răspuns anulează oferta, care expiră ca o clarificare.
