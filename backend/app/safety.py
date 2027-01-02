@@ -33,7 +33,7 @@ CATEGORIES: tuple[SafetyCategory, ...] = get_args(SafetyCategory)
 # Rule categories are checked in this order, so self-harm gets the empathetic reply.
 RULE_ORDER: tuple[SafetyCategory, ...] = ("self_harm", "threats", "sexual", "illegal", "harassment")
 
-DEFAULT_MODERATION_MODEL = "claude-opus-5-5"
+DEFAULT_MODERATION_MODEL = "claude-sonnet-5-5"
 MODERATION_TIMEOUT_SECONDS = 15.0
 MODERATION_MAX_TOKENS = 1024
 
